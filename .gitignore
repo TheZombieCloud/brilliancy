@@ -1,0 +1,14 @@
+node_modules/
+dist/
+# Written by scripts/make-licences.mjs on every build
+public/licences.txt
+# Offline pipeline: downloaded engines/models/games and intermediate results
+tools/
+pipeline/work/
+*.log
+.DS_Store
+# Built by npm run build:reddit and npm run build:artifact
+dist-reddit/
+artifact/
+.env
+.env.*

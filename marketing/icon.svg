@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Brilliancy's icon, drawn by hand: the king up top with his tea, the pawns coming up
+       underneath. He is the game's king (src/scene/king.ts), drawn four times the size.
+       node dev/brand.mjs turns this into marketing/icon.png and assets/icon.png.
+       Everything that matters sits inside the circle a community icon is cut to. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#150d33" />
+      <stop offset="0.55" stop-color="#2f1c66" />
+      <stop offset="1" stop-color="#6b2f88" />
+    </linearGradient>
+    <radialGradient id="halo" cx="512" cy="560" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9468ea" stop-opacity="0.8" />
+      <stop offset="0.55" stop-color="#7a4fd0" stop-opacity="0.28" />
+      <stop offset="1" stop-color="#7a4fd0" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="edge" cx="512" cy="500" r="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0.62" stop-color="#080416" stop-opacity="0" />
+      <stop offset="1" stop-color="#080416" stop-opacity="0.6" />
+    </radialGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#ff5d7c" stop-opacity="0.75" />
+      <stop offset="1" stop-color="#ff5d7c" stop-opacity="0" />
+    </radialGradient>
+    <!-- A pen line is never quite true: everything drawn is pushed about by a few pixels. -->
+    <filter id="pen" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.01" numOctaves="2" seed="7" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <clipPath id="head"><circle cx="512" cy="596" r="200" /></clipPath>
+    <clipPath id="mouth"><path d="M452 648H572A60 60 0 0 1 452 648Z" /></clipPath>
+    <clipPath id="round"><circle r="100" /></clipPath>
+    <path id="star" d="M0 -10Q1.4 -1.4 10 0Q1.4 1.4 0 10Q-1.4 1.4 -10 0Q-1.4 -1.4 0 -10Z" />
+    <path id="ray" d="M0 0L900 -70L900 70Z" />
+    <g id="bang">
+      <path d="M-26 -94Q-26 -112 0 -112Q26 -112 26 -94L13 14Q0 24 -13 14Z" />
+      <circle cx="0" cy="62" r="24" />
+    </g>
+    <!-- A pawn's head, 100 across: the light on it, its eyes and its brows. -->
+    <g id="pawn">
+      <g clip-path="url(#round)">
+        <circle r="100" fill="#4b3b8a" />
+        <circle cx="15" cy="17" r="104" fill="#2a1d55" />
+      </g>
+      <circle cx="-44" cy="-22" r="56" fill="url(#glow)" />
+      <circle cx="44" cy="-22" r="56" fill="url(#glow)" />
+      <ellipse cx="-44" cy="-22" rx="21" ry="26" fill="#ff5d7c" />
+      <ellipse cx="44" cy="-22" rx="21" ry="26" fill="#ff5d7c" />
+      <ellipse cx="-49" cy="-30" rx="7.5" ry="9.5" fill="#fff2f5" />
+      <ellipse cx="39" cy="-30" rx="7.5" ry="9.5" fill="#fff2f5" />
+      <path d="M-66 -62L-16 -41M66 -62L16 -41" stroke="#090515" stroke-width="17" stroke-linecap="round" fill="none" />
+    </g>
+    <g id="pawn-far">
+      <g clip-path="url(#round)">
+        <circle r="100" fill="#33276b" />
+        <circle cx="15" cy="17" r="104" fill="#1f1543" />
+      </g>
+      <ellipse cx="-42" cy="-24" rx="19" ry="23" fill="#d9557c" />
+      <ellipse cx="42" cy="-24" rx="19" ry="23" fill="#d9557c" />
+      <path d="M-62 -60L-16 -42M62 -60L16 -42" stroke="#090515" stroke-width="16" stroke-linecap="round" fill="none" />
+    </g>
+  </defs>
+
+  <!-- The night, and the light behind him. -->
+  <rect width="1024" height="1024" fill="url(#sky)" />
+  <rect width="1024" height="1024" fill="url(#halo)" />
+  <g transform="translate(512 580)" fill="#ffffff" opacity="0.06">
+    <use href="#ray" transform="rotate(-171) scale(1 0.8)" />
+    <use href="#ray" transform="rotate(-149) scale(1 1.15)" />
+    <use href="#ray" transform="rotate(-126) scale(1 0.75)" />
+    <use href="#ray" transform="rotate(-103) scale(1 1.05)" />
+    <use href="#ray" transform="rotate(-79) scale(1 0.85)" />
+    <use href="#ray" transform="rotate(-56) scale(1 1.2)" />
+    <use href="#ray" transform="rotate(-32) scale(1 0.8)" />
+    <use href="#ray" transform="rotate(-9) scale(1 1.05)" />
+    <use href="#ray" transform="rotate(15) scale(1 0.8)" />
+    <use href="#ray" transform="rotate(164) scale(1 0.95)" />
+  </g>
+  <g fill="#fff8e0">
+    <use href="#star" transform="translate(120 268) scale(2.5)" />
+    <use href="#star" transform="translate(228 104) scale(1.4)" />
+    <use href="#star" transform="translate(66 520) scale(1.5)" />
+    <use href="#star" transform="translate(934 498) scale(1.5)" />
+    <use href="#star" transform="translate(600 66) scale(1.1)" opacity="0.8" />
+    <circle cx="372" cy="150" r="5" opacity="0.7" />
+    <circle cx="930" cy="120" r="5" opacity="0.7" />
+    <circle cx="56" cy="280" r="4" opacity="0.6" />
+    <circle cx="964" cy="352" r="4" opacity="0.6" />
+  </g>
+
+  <g filter="url(#pen)" stroke-linejoin="round">
+    <!-- His cape, out behind him. -->
+    <path d="M396 770C316 734 176 700 40 716Q104 772 80 824Q52 880 92 950L92 1040L430 1040L404 770Z" fill="#d6507c" stroke="#2a2344" stroke-width="26" />
+    <path d="M262 752C204 796 170 860 168 960L232 960C228 880 252 822 300 786Z" fill="#8e2c6e" />
+
+    <!-- Robe and collar. -->
+    <path d="M352 772C352 870 314 950 300 1040L724 1040C710 950 672 870 672 772Z" fill="#fffaf0" />
+    <path d="M604 772C606 870 640 950 652 1040L724 1040C710 950 672 870 672 772Z" fill="#d6cae6" />
+    <path d="M352 772C352 870 314 950 300 1040L724 1040C710 950 672 870 672 772Z" fill="none" stroke="#2a2344" stroke-width="26" />
+    <ellipse cx="512" cy="764" rx="216" ry="68" fill="#f2b63a" stroke="#2a2344" stroke-width="26" />
+
+    <!-- His head. -->
+    <g clip-path="url(#head)">
+      <circle cx="512" cy="596" r="200" fill="#e6d9ee" />
+      <circle cx="490" cy="574" r="204" fill="#fffdf6" />
+    </g>
+    <circle cx="512" cy="596" r="200" fill="none" stroke="#2a2344" stroke-width="26" />
+    <ellipse cx="436" cy="584" rx="32" ry="44" fill="#2a2344" />
+    <ellipse cx="588" cy="584" rx="33" ry="45" fill="#2a2344" />
+    <circle cx="447" cy="567" r="11" fill="#ffffff" />
+    <circle cx="599" cy="567" r="11" fill="#ffffff" />
+    <circle cx="427" cy="602" r="5" fill="#ffffff" opacity="0.8" />
+    <circle cx="579" cy="602" r="5" fill="#ffffff" opacity="0.8" />
+    <circle cx="372" cy="644" r="36" fill="#f07896" opacity="0.42" />
+    <circle cx="652" cy="644" r="36" fill="#f07896" opacity="0.42" />
+    <path d="M452 648H572A60 60 0 0 1 452 648Z" fill="#2a2344" stroke="#2a2344" stroke-width="10" />
+    <ellipse cx="520" cy="712" rx="42" ry="30" fill="#ff7d9c" clip-path="url(#mouth)" />
+
+    <!-- His crown, a touch crooked. -->
+    <g transform="rotate(-5 512 444)">
+      <path d="M488 229V156H448V116H488V76H536V116H576V156H536V229Z" fill="#ffcf4d" stroke="#2a2344" stroke-width="24" />
+      <path d="M344 444L320 228L424 332L512 196L600 332L704 228L680 444Q512 476 344 444Z" fill="#ffcf4d" />
+      <path d="M344 444L320 228L372 280L392 452Z" fill="#ffe58a" />
+      <path d="M600 332L704 228L680 444Q638 452 596 456Z" fill="#e59a22" />
+      <path d="M344 444L320 228L424 332L512 196L600 332L704 228L680 444Q512 476 344 444Z" fill="none" stroke="#2a2344" stroke-width="26" />
+      <path d="M512 352L550 400L512 448L474 400Z" fill="#6ff3ff" stroke="#2a2344" stroke-width="14" />
+      <path d="M512 361L512 439L481 400Z" fill="#c4faff" />
+    </g>
+
+    <use href="#star" transform="translate(306 214) scale(3.6)" fill="#fff8e0" />
+
+    <!-- A fist in the air. -->
+    <path d="M360 852Q242 750 196 590" fill="none" stroke="#2a2344" stroke-width="108" stroke-linecap="round" />
+    <path d="M360 852Q242 750 196 590" fill="none" stroke="#efe6ee" stroke-width="56" stroke-linecap="round" />
+    <circle cx="196" cy="590" r="56" fill="#fffaf0" stroke="#2a2344" stroke-width="27" />
+
+    <!-- And his tea in the other hand. -->
+    <path d="M664 852Q845 873 858 760" fill="none" stroke="#2a2344" stroke-width="108" stroke-linecap="round" />
+    <path d="M664 852Q845 873 858 760" fill="none" stroke="#efe6ee" stroke-width="56" stroke-linecap="round" />
+    <g transform="translate(842 736) rotate(7)">
+      <path d="M-28 -165q26 -32 0 -64q-26 -32 0 -64" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="15" stroke-linecap="round" />
+      <path d="M32 -180q26 -32 0 -64q-26 -32 0 -64" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="15" stroke-linecap="round" />
+      <path d="M80 -116A36 36 0 0 1 80 -44" fill="none" stroke="#2a2344" stroke-width="24" stroke-linecap="round" />
+      <path d="M-88 -136L88 -136Q88 -24 40 -16L-40 -16Q-88 -24 -88 -136Z" fill="#fffdf6" stroke="#2a2344" stroke-width="24" />
+      <path d="M-74 -76H74" fill="none" stroke="#d6507c" stroke-width="18" stroke-linecap="round" />
+      <ellipse cx="0" cy="-134" rx="68" ry="14" fill="#9a5a2c" />
+    </g>
+    <circle cx="858" cy="760" r="56" fill="#fffaf0" stroke="#2a2344" stroke-width="27" />
+
+    <!-- The mark for a brilliant move. -->
+    <g transform="translate(797 266) rotate(9)">
+      <g fill="#2a2344" stroke="#2a2344" stroke-width="18" transform="translate(0 13)">
+        <use href="#bang" x="-38" />
+        <use href="#bang" x="38" />
+      </g>
+      <g fill="#7af0ff" stroke="#2a2344" stroke-width="18">
+        <use href="#bang" x="-38" />
+        <use href="#bang" x="38" />
+      </g>
+    </g>
+
+    <!-- The pawns, coming up. -->
+    <path d="M-20 1000Q120 950 250 985Q400 1010 520 985Q660 950 800 990Q930 1010 1044 985L1044 1044L-20 1044Z" fill="#170e33" />
+    <use href="#pawn-far" transform="translate(212 930) scale(0.6)" />
+    <use href="#pawn-far" transform="translate(468 962) scale(0.6)" />
+    <use href="#pawn-far" transform="translate(768 956) scale(0.62)" />
+    <use href="#pawn" transform="translate(110 950) scale(0.96)" />
+    <use href="#pawn" transform="translate(318 964) scale(1.04)" />
+    <use href="#pawn" transform="translate(612 976)" />
+    <use href="#pawn" transform="translate(918 994)" />
+  </g>
+
+  <rect width="1024" height="1024" fill="url(#edge)" />
+</svg>

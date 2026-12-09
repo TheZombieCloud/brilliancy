@@ -1,0 +1,124 @@
+/* The post in the feed (reddit/splash.html, splash.ts). It is put together from the game's
+   own parts at a card's size: the title in its cut-out letters, a diagram of the climb's
+   first position pinned up on paper like the notice on the title screen, and the big gold
+   button with its second line. Where they go and how big they are comes from splash.ts as
+   custom properties; how they look is here. Nothing is laid over the scene to make words
+   readable: every word sits on paper, on the button or in outlined letters. */
+
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--night);
+}
+
+.fc {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  cursor: pointer;
+  color: var(--cream);
+  font-family: var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.fc > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.fc .title {
+  left: var(--fc-left);
+  top: var(--fc-title-top);
+  width: auto;
+  text-align: left;
+  font-size: var(--fc-title-size);
+}
+/* (When the card holds still, so do the letters.) */
+.fc.held .title span {
+  animation-play-state: paused;
+}
+
+/* The diagram. */
+.fc-mount {
+  position: absolute;
+  left: var(--fc-left);
+  top: var(--fc-top);
+  width: var(--fc-w);
+  padding: 16px 8px 0;
+  transform: rotate(-0.8deg);
+}
+/* two pins holding it up */
+.fc-mount::before,
+.fc-mount::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: #e0506c;
+}
+.fc-mount::before {
+  left: 8px;
+}
+.fc-mount::after {
+  right: 9px;
+}
+/* (On paper the board has no need of the lip it stands on in the game.) */
+.fc-mount .board {
+  box-shadow: 0 0 0 2.5px var(--outline);
+}
+/* The line under it: whose move it is, or what the move just made was and what it did. */
+.fc-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 40px;
+  margin: 0;
+  padding: 0 2px 1px;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+}
+/* (The number is always in the paper's own ink: some grades are written faintly.) */
+.fc-caption span {
+  color: var(--ink);
+  font-size: 22px;
+}
+.fc-caption.landed > * {
+  animation: word-in 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+/* The button, a little crooked the other way. */
+.fc-play {
+  position: absolute;
+  left: var(--fc-left);
+  top: var(--fc-play-top);
+  width: var(--fc-play-w);
+  height: 62px;
+  transform: rotate(0.5deg);
+  font-size: 24px;
+  cursor: pointer;
+}
+.fc-play:active {
+  transform: translateY(4px) rotate(0.5deg);
+}
+.fc-play small {
+  font-size: 12px;
+}
+.fc-play small:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-caption.landed > * {
+    animation: none;
+  }
+}

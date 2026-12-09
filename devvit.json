@@ -1,0 +1,71 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "brilliancy-game",
+  "marketingAssets": {
+    "icon": "assets/icon.png"
+  },
+  "post": {
+    "dir": "dist-reddit/client",
+    "entrypoints": {
+      "default": {
+        "inline": true,
+        "entry": "splash.html"
+      },
+      "game": {
+        "entry": "game.html"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist-reddit/server",
+    "entry": "index.cjs"
+  },
+  "permissions": {
+    "redis": true,
+    "reddit": {
+      "enable": true,
+      "scope": "user",
+      "asUser": [
+        "SUBMIT_POST"
+      ]
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Brilliancy: post today's climb",
+        "description": "Posts today's climb now, if the midnight post is missing",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-daily"
+      },
+      {
+        "label": "Brilliancy: delete my data",
+        "description": "Removes your scores and progress in this community",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/delete-my-data"
+      }
+    ]
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-post": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "0 0 * * *"
+      },
+      "daily-post-check": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "*/15 * * * *"
+      }
+    }
+  },
+  "triggers": {
+    "onAppInstall": "/internal/triggers/on-app-install"
+  },
+  "scripts": {
+    "build": "npm run build:reddit"
+  },
+  "dev": {
+    "subreddit": "Brilliancy"
+  }
+}

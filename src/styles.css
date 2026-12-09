@@ -1,0 +1,2095 @@
+/* Brilliancy — the interface. The scene itself is drawn on a canvas (src/scene).
+   The interface is made of things from the same world: a castle wall along the bottom
+   with the board set into it, notices on parchment, and cut-out lettering over the sky. */
+
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+  src: url('./assets/fonts/fraunces-latin-900-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('./assets/fonts/fraunces-latin-900-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/fraunces-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./assets/fonts/outfit-latin-wght-normal.woff2') format('woff2');
+}
+
+:root {
+  --night: #130d2b;
+  --wall: #261d4f;
+  --outline: #1b1335;
+  --cream: #fff4dc;
+  --paper: #f3e5c5;
+  --ink: #2d2247;
+  --ink-soft: #6f6185;
+  --gold: #ffc94a;
+  --gold-deep: #cf8a1c;
+  --rose: #ff7d9c;
+  --cyan: #7af0ff;
+  --danger: #ff5470;
+  --sq-light: #ece7f6;
+  --sq-dark: #8d85c6;
+  --display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --text: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Set from JS: sizes on every layout pass, textures and letter outlines once. */
+  --board: 320px;
+  --rv-board: 320px;
+  --panel-w: 100vw;
+  --panel-h: 400px;
+  --scene-w: 100vw;
+  --scene-h: 300px;
+  --title-size: 44px;
+  --stone: none;
+  --paper-grain: none;
+  --ol-s: 0 1px 0 var(--outline);
+  --ol-m: 0 2px 0 var(--outline);
+  --ol-l: 0 3px 0 var(--outline);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* The game has its own colours, night and paper, and they are the same in a phone's dark
+   mode as out of it. Said outright, because a browser that darkens pages for its user
+   otherwise turns the ink on the paper light and leaves the paper as it was. */
+:root {
+  color-scheme: only light;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--night);
+  color: var(--cream);
+  font-family: var(--text);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+#scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+}
+
+.icon svg,
+.round-btn svg,
+.face svg,
+.block svg,
+.ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ───────────────────────────── the title ─────────────────────────────
+   Cut-out letters over the sky, each sitting a little crooked. */
+
+.title {
+  position: absolute;
+  left: 0;
+  top: calc(12px + env(safe-area-inset-top));
+  width: var(--scene-w);
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: var(--title-size);
+  line-height: 1.15;
+  color: var(--cream);
+  text-shadow: var(--ol-l);
+  pointer-events: none;
+  transition:
+    opacity 0.3s,
+    transform 0.35s;
+}
+#app:not([data-view='menu']) .title {
+  opacity: 0;
+  transform: translateY(-24px);
+}
+.title span {
+  display: inline-block;
+  transform: translateY(var(--y)) rotate(var(--r));
+  animation: letter-bob 3.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 110ms);
+}
+.title .bang {
+  margin-left: 0.04em;
+  color: var(--cyan);
+}
+@keyframes letter-bob {
+  50% {
+    transform: translateY(calc(var(--y) - 0.06em)) rotate(var(--r));
+  }
+}
+
+/* ───────────────────────────── readouts over the scene ───────────────────────────── */
+
+.hud {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--scene-w);
+  padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 8px;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.hud.hidden {
+  opacity: 0;
+}
+.hud > * {
+  pointer-events: auto;
+}
+.hud.hidden > * {
+  pointer-events: none;
+}
+.hud-left {
+  display: flex;
+  gap: 8px;
+}
+/* On a narrow scene the pawn readout sits next to the button, not in the middle... */
+.narrow .hud {
+  grid-template-columns: auto 1fr auto;
+}
+.narrow .chase {
+  justify-self: start;
+  margin-top: 5px;
+}
+/* ...and on a very narrow one it drops under it. */
+.slim .hud {
+  grid-template-columns: 1fr auto;
+  row-gap: 4px;
+}
+.slim .chase {
+  grid-column: 1;
+  grid-row: 2;
+  margin-top: 3px;
+}
+.slim .hud-right {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+/* Small round buttons, a touch lopsided, like river stones. */
+.round-btn {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border: 2.5px solid var(--outline);
+  border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+  background: #41357f;
+  color: var(--cream);
+  box-shadow: 0 3px 0 var(--outline);
+  transition: transform 0.08s;
+}
+.round-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--outline);
+}
+.round-btn.off {
+  color: #9f95c9;
+}
+
+.chase {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--cream);
+  white-space: nowrap;
+  transition: color 0.25s;
+}
+.chase .face {
+  width: 25px;
+  height: 28px;
+  color: #ff86a1;
+  transition: color 0.25s;
+}
+.chase b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 25px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--ol-m);
+}
+.chase small {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-shadow: var(--ol-s);
+}
+.chase.warn {
+  color: var(--gold);
+}
+.chase.warn .face {
+  color: #ffb547;
+}
+.chase.danger {
+  color: #ff97a9;
+  animation: rattle 0.24s steps(2, jump-none) infinite;
+}
+.chase.danger .face {
+  color: #ff2f55;
+}
+@keyframes rattle {
+  0% {
+    transform: translate(-1.5px, 0.5px) rotate(-1.5deg);
+  }
+  100% {
+    transform: translate(1.5px, -0.5px) rotate(1.5deg);
+  }
+}
+
+.hud-right {
+  position: relative;
+  justify-self: end;
+  text-align: right;
+  color: var(--cream);
+}
+.floor-label {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+  text-shadow: var(--ol-s);
+}
+.floor-num {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 44px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--ol-l);
+  transform-origin: 100% 60%;
+}
+.floor-num.bump {
+  animation: bump 0.3s cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+.floor-num.drop {
+  animation: shake-x 0.4s;
+  color: #ff97a9;
+}
+@keyframes bump {
+  0% {
+    transform: scale(1.4) rotate(-4deg);
+    color: var(--gold);
+  }
+}
+@keyframes shake-x {
+  20% {
+    transform: translateX(-5px) rotate(-3deg);
+  }
+  40% {
+    transform: translateX(5px) rotate(3deg);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+.best-line {
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow: var(--ol-s);
+}
+.best-line.record {
+  color: var(--gold);
+}
+/* place on the climb, and how far up the next player is: "#5  3 behind" and, under it,
+   their name. It hangs under the counter and runs out to the left, so its length never
+   moves the counter, and it is kept narrow enough to stop short of the king and his flag. */
+.rank-line {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  max-width: min(112px, calc(var(--scene-w) * 0.34));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0 4px;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-shadow: var(--ol-s);
+}
+.rank-line:empty {
+  display: none;
+}
+.rank-line b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--gold);
+}
+/* a run that does not count says so where the place would be */
+.rank-line .practice {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 13.5px;
+  color: var(--gold);
+}
+/* the name has the second line to itself, and is cut short there if it is longer
+   (the padding keeps its outline whole) */
+.rank-line .who {
+  flex: 0 0 calc(100% + 4px);
+  box-sizing: border-box;
+  min-width: 0;
+  margin: -2px;
+  padding: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+.rank-line.up {
+  animation: rank-up 0.7s;
+}
+@keyframes rank-up {
+  0% {
+    color: var(--gold);
+    transform: translateY(3px) scale(1.12);
+  }
+}
+/* passing somebody: for a moment the new place is written large where that line was,
+   with who it was under it */
+.pass-line {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  display: none;
+  width: max-content;
+  max-width: min(128px, calc(var(--scene-w) * 0.38));
+  text-align: right;
+  white-space: nowrap;
+  transform-origin: 100% 0;
+}
+.pass-line b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 30px;
+  line-height: 1.05;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--ol-m);
+}
+.pass-line .who {
+  display: block;
+  margin: -2px;
+  padding: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-shadow: var(--ol-s);
+}
+.hud-right.passing .pass-line {
+  display: block;
+}
+.hud-right.passing .rank-line {
+  visibility: hidden;
+}
+.pass-line.pop {
+  animation: pass-pop 0.45s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+@keyframes pass-pop {
+  0% {
+    transform: scale(1.75) rotate(-6deg);
+  }
+}
+
+/* ───────────────────────────── the verdict ─────────────────────────────
+   One word that lands on the scene, then what it scored: strength first, rarity second.
+   In portrait the score line takes the place of the hints, on the wall. */
+
+.callout {
+  position: absolute;
+  left: 0;
+  width: var(--scene-w);
+  bottom: calc(var(--panel-h) - 50px);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 4;
+  --c: #fff;
+}
+.landscape .callout {
+  bottom: 14px;
+}
+.callout.show {
+  opacity: 1;
+}
+.callout.leave {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.verdict-word {
+  display: inline-block;
+  margin-bottom: 15px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(30px, 9.4vmin, 58px);
+  line-height: 1;
+  color: var(--c);
+  text-shadow: var(--ol-l);
+  transform: rotate(-3deg);
+}
+.landscape .verdict-word {
+  margin-bottom: 4px;
+}
+.callout.show .verdict-word {
+  animation: word-in 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.callout.big.show .verdict-word {
+  animation: word-slam 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.callout.bad.show .verdict-word {
+  animation: word-drop 0.5s ease-out both;
+}
+@keyframes word-in {
+  0% {
+    transform: scale(0.4) rotate(-12deg);
+    opacity: 0;
+  }
+}
+@keyframes word-slam {
+  0% {
+    transform: scale(2.8) rotate(9deg);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(0.9) rotate(-5deg);
+    opacity: 1;
+  }
+  78% {
+    transform: scale(1.06) rotate(-2deg);
+  }
+}
+@keyframes word-drop {
+  0% {
+    transform: translateY(-34px) rotate(7deg);
+    opacity: 0;
+  }
+  45% {
+    transform: translateY(3px) rotate(-5deg);
+    opacity: 1;
+  }
+  65% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  82% {
+    transform: rotate(-4deg);
+  }
+}
+.tally-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  height: 38px;
+  color: var(--cream);
+  font-size: clamp(12px, 3.4vw, 13.5px);
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: var(--ol-s);
+}
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0;
+}
+.part .block {
+  width: 22px;
+  height: 13px;
+}
+.part b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1;
+}
+.part.bad b {
+  color: #ff97a9;
+}
+.part.rarity:not(.bonus) {
+  color: #cdc4ee;
+  font-weight: 600;
+}
+.part.bonus b {
+  color: var(--c);
+}
+.callout.show .part.strength {
+  animation: part-in 0.28s 0.12s ease-out both;
+}
+.callout.show .part.rarity {
+  animation: part-in 0.28s 0.48s ease-out both;
+}
+.callout.show .part.bonus {
+  animation: part-pop 0.4s 0.48s cubic-bezier(0.2, 1.8, 0.4, 1) both;
+}
+@keyframes part-in {
+  0% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes part-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* ───────────────────────────── the wall ─────────────────────────────
+   The panel is a castle wall in the foreground, battlements along its top. */
+
+.panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--panel-h);
+}
+/* The wall's shadow on the scene behind it. (Painted once: a drop-shadow filter here would
+   be worked out again for every frame the scene draws.) */
+.panel::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -20px;
+  height: 34px;
+  background: linear-gradient(to top, rgba(6, 3, 20, 0.6), rgba(6, 3, 20, 0.22) 55%, rgba(6, 3, 20, 0));
+  pointer-events: none;
+}
+.landscape .panel {
+  left: auto;
+  right: 16px;
+  top: 50%;
+  bottom: auto;
+  width: var(--panel-w);
+  transform: translateY(-50%);
+}
+.landscape .panel::before {
+  inset: 12px 0 0 0;
+  height: auto;
+  border-radius: 0 0 10px 12px;
+  background: none;
+  box-shadow: 0 12px 26px rgba(6, 3, 20, 0.6);
+}
+.battlements {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+}
+.wall {
+  position: absolute;
+  inset: 12px 0 0 0;
+  overflow: hidden;
+  background-color: var(--wall);
+  background-image: linear-gradient(180deg, rgba(110, 96, 190, 0.22) 0, rgba(20, 12, 46, 0) 46px, rgba(12, 7, 30, 0.42) 100%), var(--stone);
+  box-shadow: inset 0 2px 0 #4a3e8d;
+}
+.landscape .wall {
+  border-radius: 0 0 10px 12px;
+}
+.view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px);
+  transition:
+    opacity 0.26s,
+    transform 0.26s,
+    visibility 0s 0.26s;
+}
+#app[data-view='menu'] .view-menu,
+#app[data-view='play'] .view-play,
+#app[data-view='over'] .view-over {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.26s,
+    transform 0.26s;
+}
+
+/* the line of hints above the board */
+.hintbar {
+  flex: 0 0 auto;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #cfc6ef;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.hintbar > * {
+  transition: opacity 0.16s;
+}
+#app:not(.landscape) .hintbar.judging > * {
+  opacity: 0;
+}
+.hints {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.hint {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.hint b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 16px;
+  color: var(--cream);
+}
+.hint .icon {
+  align-self: center;
+  width: 14px;
+  height: 14px;
+}
+.hint.only,
+.hint.only b {
+  color: #ffbf73;
+}
+.hint.rare,
+.hint.rare b {
+  color: var(--gold);
+}
+.hint.gem,
+.hint.gem b {
+  color: var(--cyan);
+}
+.hint.gem .icon {
+  animation: twinkle 1.8s ease-in-out infinite;
+}
+@keyframes twinkle {
+  50% {
+    transform: scale(1.25) rotate(8deg);
+    filter: brightness(1.4);
+  }
+}
+.move-no {
+  margin-left: auto;
+  color: #a89dcf;
+  font-variant-numeric: tabular-nums;
+}
+.board-wrap {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: start center;
+  min-height: 0;
+}
+
+/* ───────────────────────────── board ───────────────────────────── */
+
+.board {
+  position: relative;
+  width: var(--board);
+  height: var(--board);
+  border-radius: 4px;
+  overflow: hidden;
+  background: repeating-conic-gradient(var(--sq-dark) 0% 25%, var(--sq-light) 0% 50%) 0 0 / 25% 25%;
+  box-shadow:
+    0 0 0 3px var(--outline),
+    0 6px 0 3px rgba(10, 6, 26, 0.55);
+  touch-action: none;
+}
+.board.swap {
+  animation: board-swap 0.3s ease-out;
+}
+@keyframes board-swap {
+  0% {
+    opacity: 0.25;
+    transform: translateX(22px);
+  }
+}
+.bd-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bd-coords span {
+  position: absolute;
+  font-size: calc(var(--board) * 0.027);
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.9;
+}
+.bd-file {
+  bottom: 2px;
+  width: 12.5%;
+  padding-right: 3px;
+  text-align: right;
+}
+.bd-rank {
+  left: 3px;
+  margin-top: 2px;
+}
+.on-light {
+  color: var(--sq-dark);
+}
+.on-dark {
+  color: var(--sq-light);
+}
+.piece,
+.mark,
+.dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+}
+.piece {
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  transition:
+    transform 0.17s cubic-bezier(0.2, 0.8, 0.25, 1),
+    opacity 0.22s;
+  will-change: transform;
+}
+.piece.enter {
+  animation: piece-in 0.24s ease-out both;
+}
+@keyframes piece-in {
+  0% {
+    opacity: 0;
+  }
+}
+.piece.slow {
+  transition-duration: 0.36s;
+}
+.piece.no-anim {
+  transition: none;
+}
+.piece.dragging {
+  transition: none;
+  z-index: 5;
+  filter: drop-shadow(0 9px 6px rgba(20, 10, 60, 0.42));
+}
+.piece.captured {
+  opacity: 0;
+}
+.mark.last {
+  background: rgba(255, 209, 102, 0.42);
+}
+.mark.sel {
+  background: rgba(96, 226, 190, 0.55);
+}
+.mark.judged {
+  background: color-mix(in srgb, var(--c) 62%, transparent);
+  animation: judged-in 0.3s ease-out both;
+}
+@keyframes judged-in {
+  0% {
+    opacity: 0;
+  }
+}
+.dot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30%;
+  height: 30%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(42, 35, 68, 0.3);
+}
+.dot.capture::after {
+  width: 88%;
+  height: 88%;
+  background: none;
+  border: calc(var(--board) * 0.011) solid rgba(42, 35, 68, 0.3);
+}
+.arrow {
+  opacity: 0;
+  animation: arrow-in 0.26s ease-out var(--delay, 0ms) forwards;
+}
+@keyframes arrow-in {
+  to {
+    opacity: 1;
+  }
+}
+.badge {
+  position: absolute;
+  width: calc(var(--board) * 0.068);
+  height: calc(var(--board) * 0.068);
+  display: grid;
+  place-items: center;
+  /* A flat sticker, inked round and stuck on a little crooked. No shine, no shadow. */
+  transform: translate(-50%, -50%) rotate(-7deg);
+  border: max(1.5px, calc(var(--board) * 0.0055)) solid var(--outline);
+  border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+  background: var(--c);
+  color: var(--outline);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: calc(var(--board) * 0.041);
+  line-height: 1;
+  animation: badge-pop 0.4s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+  z-index: 3;
+}
+.badge svg {
+  width: 62%;
+  height: 62%;
+}
+@keyframes badge-pop {
+  0% {
+    transform: translate(-50%, -50%) scale(0) rotate(-40deg);
+  }
+}
+.arrow-chip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px 1px 5px;
+  border-radius: 7px 9px 8px 10px;
+  background: var(--outline);
+  border: 1.5px solid var(--c);
+  color: #fff;
+  font-size: calc(var(--board) * 0.03);
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+  opacity: 0;
+  animation: chip-in 0.26s ease-out var(--delay, 0ms) forwards;
+  z-index: 2;
+}
+.arrow-chip .chip-glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
+  color: var(--c);
+  font-family: var(--display);
+  font-weight: 900;
+}
+.arrow-chip .chip-glyph svg {
+  width: 100%;
+  height: 100%;
+}
+@keyframes chip-in {
+  to {
+    opacity: 1;
+  }
+}
+.promo-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 6, 30, 0.5);
+  pointer-events: auto;
+}
+.promo-picker {
+  position: absolute;
+  top: 0;
+  width: 12.5%;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 2px solid var(--outline);
+  border-top: 0;
+  border-radius: 0 0 9px 10px;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  overflow: hidden;
+  z-index: 6;
+}
+.promo-choice {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  background: center / 88% no-repeat;
+}
+.promo-choice:active {
+  background-color: #e2cfa0;
+}
+
+/* ───────────────────────────── parchment ─────────────────────────────
+   Notices, the scoresheet and the pop-up sheets are all paper. */
+
+.paper {
+  position: relative;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image: radial-gradient(ellipse at 50% 40%, rgba(255, 250, 232, 0.6) 0%, rgba(214, 180, 120, 0.3) 100%), var(--paper-grain);
+  border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px;
+  box-shadow:
+    0 2px 0 #c9b384,
+    0 9px 18px rgba(6, 3, 20, 0.5);
+}
+
+/* ───────────────────────────── buttons ─────────────────────────────
+   Chunky, with a lip you can see go down when pressed. Corners deliberately not identical. */
+
+.btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  height: 56px;
+  padding: 0 14px;
+  border: 2.5px solid var(--outline);
+  border-radius: 15px 19px 16px 20px / 19px 15px 20px 16px;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1.05;
+  /* One hard lip under it, to press down. No shine. */
+  box-shadow: 0 5px 0 var(--outline);
+  transition:
+    transform 0.07s,
+    box-shadow 0.07s;
+}
+.btn:has(> small) {
+  flex-direction: column;
+  gap: 2px;
+}
+.btn small {
+  font-family: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(45, 34, 71, 0.72);
+  white-space: nowrap;
+}
+.btn .icon {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+}
+.btn.gold {
+  background: var(--gold);
+}
+.btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--outline);
+}
+.btn.square {
+  padding: 0;
+}
+.btn:disabled {
+  filter: grayscale(0.7) brightness(0.8);
+  cursor: default;
+}
+.btn-row {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+  padding-bottom: 5px;
+}
+.btn-row.three {
+  grid-template-columns: 1fr 1.4fr 56px;
+}
+.btn-row.three .btn {
+  padding: 0 10px;
+  gap: 7px;
+  font-size: clamp(15px, 4.5vw, 17.5px);
+  white-space: nowrap;
+}
+.btn-row .btn:nth-child(1) {
+  transform: rotate(-0.6deg);
+}
+.btn-row .btn:nth-child(2) {
+  transform: rotate(0.5deg);
+}
+.btn-row .btn:nth-child(1):active {
+  transform: translateY(4px) rotate(-0.6deg);
+}
+.btn-row .btn:nth-child(2):active {
+  transform: translateY(4px) rotate(0.5deg);
+}
+/* the two links along the foot of the notice */
+.links {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 8px;
+}
+.text-link {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #a3432c;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: underline wavy rgba(163, 67, 44, 0.7);
+  text-underline-offset: 4px;
+}
+
+/* ───────────────────────────── title screen ───────────────────────────── */
+
+.view-menu {
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 12px calc(10px + env(safe-area-inset-bottom));
+}
+.view-menu > *,
+.view-over > * {
+  width: min(100%, 540px);
+  margin-inline: auto;
+}
+.landscape .view-menu {
+  justify-content: center;
+  padding: 18px;
+}
+.notice {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 16px 12px;
+  transform: rotate(-0.7deg);
+  overflow: hidden;
+}
+/* two pins holding it to the wall */
+.notice::before,
+.notice::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: #e0506c;
+}
+.notice::before {
+  left: 9px;
+}
+.notice::after {
+  right: 10px;
+}
+.lede {
+  margin: 0 0 12px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(17px, 5vw, 21px);
+  line-height: 1.18;
+}
+.legend {
+  display: grid;
+  gap: clamp(7px, 1.4vh, 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(13px, 3.7vw, 14.5px);
+  font-weight: 500;
+  line-height: 1.32;
+}
+.legend canvas {
+  justify-self: center;
+}
+.legend b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 1.15em;
+}
+.menu-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 14px;
+  min-height: 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b9afdf;
+  text-align: center;
+}
+.menu-foot > :empty,
+.menu-foot > [hidden] {
+  display: none;
+}
+/* the way in to everybody's scores: a link, in the wall's colours */
+.foot-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f3d98a;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline wavy rgba(243, 217, 138, 0.6);
+  text-underline-offset: 4px;
+}
+
+/* Less wall: the notice gives up padding first, then the footnote, then the pictures. */
+.tight .view-menu {
+  gap: 9px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+.tight.landscape .view-menu {
+  padding: 12px 14px;
+}
+.tight .notice {
+  padding: 17px 14px 8px;
+}
+.tight .lede {
+  margin-bottom: 8px;
+  font-size: clamp(16px, 4.6vw, 19px);
+}
+.tight .legend {
+  gap: 5px;
+}
+.tight .legend li {
+  grid-template-columns: 46px 1fr;
+  gap: 10px;
+  line-height: 1.26;
+}
+.tight .legend canvas {
+  zoom: 0.84;
+}
+.tight .links {
+  margin-top: 4px;
+}
+.tiny .menu-foot {
+  display: none;
+}
+.tiny .view-menu .btn {
+  height: 50px;
+}
+/* a button's name never breaks in two; on a phone held sideways it gets a little smaller instead */
+.view-menu .btn > span {
+  white-space: nowrap;
+}
+.tiny.landscape .view-menu .btn {
+  padding: 0 8px;
+  font-size: 16.5px;
+}
+.micro .legend {
+  display: none;
+}
+
+/* ───────────────────────────── the scoresheet ───────────────────────────── */
+
+.view-over {
+  gap: 12px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+}
+.landscape .view-over {
+  padding: 16px;
+}
+.scoresheet {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 9px;
+  transform: rotate(0.4deg);
+}
+.over-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ink);
+}
+.over-title {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(18px, 5.2vw, 23px);
+  line-height: 1.12;
+}
+.over-sub {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+/* where the score stands among the others */
+.text-link.over-place {
+  display: block;
+  margin-top: 2px;
+  padding: 0 0 3px;
+  font-family: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: left;
+}
+.text-link.over-place[hidden] {
+  display: none;
+}
+.over-floor {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding-right: 8px;
+  line-height: 0.9;
+}
+.over-floor small {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+}
+.over-floor .num {
+  position: relative;
+  padding: 0 4px;
+}
+.over-floor b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(40px, 12vw, 54px);
+  font-variant-numeric: tabular-nums;
+}
+/* a new best gets ringed in red pen */
+.over-floor .ring {
+  position: absolute;
+  inset: -7px -9px -9px;
+  color: #c9364f;
+  opacity: 0;
+  transform: rotate(-4deg);
+}
+.over-floor.record .ring {
+  opacity: 1;
+}
+.moves {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(45, 34, 71, 0.32) transparent;
+  /* ruled like a scoresheet */
+  background: repeating-linear-gradient(180deg, transparent 0 33px, rgba(45, 34, 71, 0.16) 33px 34px) local;
+}
+.move-row {
+  display: grid;
+  grid-template-columns: 24px auto 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  line-height: 34px;
+}
+.move-row:active {
+  background: rgba(45, 34, 71, 0.08);
+}
+.move-row .no {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.move-row .san {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 16px;
+}
+.move-row .san i {
+  font-style: normal;
+  color: var(--c);
+}
+.move-row .why {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.move-row .fl {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 16px;
+  color: var(--c);
+}
+.over-tally {
+  flex: 0 0 auto;
+  padding-top: 7px;
+  border-top: 2px solid var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+/* where runs are kept: how this one's record stands, and a way to copy its moves */
+.over-kept {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+.over-kept[hidden] {
+  display: none;
+}
+.over-kept .text-link {
+  flex: 0 0 auto;
+  padding: 0;
+  font-size: 12.5px;
+}
+
+/* ───────────────────────────── pop-up sheets ───────────────────────────── */
+
+.sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(10, 6, 28, 0.72);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    visibility 0s 0.2s;
+  z-index: 20;
+}
+.sheet-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s;
+}
+.sheet {
+  width: min(330px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(45, 34, 71, 0.32) transparent;
+  display: grid;
+  gap: 12px;
+  padding: 22px 20px 20px;
+  text-align: center;
+  transform: rotate(-0.8deg) scale(0.94);
+  transition: transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.sheet-backdrop.open .sheet {
+  transform: rotate(-0.8deg);
+}
+.sheet h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 27px;
+  line-height: 1.1;
+}
+.sheet p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+.sheet.scoring {
+  width: min(440px, 100%);
+  gap: 6px;
+  padding: 18px 16px 16px;
+  text-align: left;
+  /* (There is a lot of small print here: it is darker than small print elsewhere on paper.) */
+  --ink-soft: #55496b;
+}
+/* its title stays on one line on the narrowest phones */
+.sheet.scoring h2 {
+  font-size: min(27px, 6.9vw);
+}
+.sheet.scoring h3 {
+  margin: 4px 0 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 16.5px;
+  color: var(--ink);
+}
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.score-table td {
+  padding: 3px 4px 3px 0;
+  border-bottom: 1px solid rgba(45, 34, 71, 0.16);
+  vertical-align: baseline;
+}
+/* what each column is, in small print over it */
+.score-table th {
+  padding: 0 4px 1px 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink-soft);
+  text-align: left;
+  white-space: nowrap;
+}
+.score-table th.num {
+  font-family: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+.score-table td:first-child {
+  white-space: nowrap;
+}
+.score-table .num {
+  width: 34px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 16px;
+  text-align: right;
+  padding-right: 10px;
+}
+.score-table .note {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+/* the range each grade covers, beside its name */
+.score-table .lost {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.sheet .fine {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+/* the rule itself, said once in plain words above its table */
+.sheet .fine.lead {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sheet.scoring .btn {
+  height: 50px;
+  margin-top: 6px;
+}
+
+/* ───────────────────────────── everybody's scores ───────────────────────────── */
+
+/* The list scrolls; the title above it and the button under it stay where they are. */
+.sheet.scores {
+  width: min(350px, 100%);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 8px;
+  overflow: hidden;
+}
+.scores-list {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(45, 34, 71, 0.32) transparent;
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  text-align: left;
+}
+.scores-row {
+  display: grid;
+  grid-template-columns: 26px 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 2px;
+  border-bottom: 1px solid rgba(45, 34, 71, 0.16);
+  font-size: 14px;
+  font-weight: 600;
+}
+.scores-row:last-child {
+  border-bottom: 0;
+}
+.scores-row .rank {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 14px;
+  text-align: right;
+  color: var(--ink-soft);
+}
+.scores-row canvas {
+  display: block;
+}
+.scores-row .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scores-row .fl {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 17px;
+}
+/* the player's own row */
+.scores-row.me {
+  background: var(--gold);
+  font-weight: 800;
+}
+.scores-row.me .rank {
+  color: var(--ink);
+}
+.scores-gap {
+  height: 22px;
+  line-height: 16px;
+  text-align: center;
+  font-weight: 800;
+  color: var(--ink-soft);
+  border-bottom: 1px solid rgba(45, 34, 71, 0.16);
+}
+.sheet.scores .fine[hidden] {
+  display: none;
+}
+
+/* ───────────────────────────── your king ─────────────────────────────
+   He stands at the top and tries things on; under him, what there is to choose from. */
+
+.sheet.king-sheet {
+  --swatch: 36px;
+  width: min(340px, 100%);
+  gap: 10px;
+  padding-top: 18px;
+}
+/* The stage is taller than the room it takes: its top lies over the title, so a crown
+   thrown in the air has somewhere to go. */
+.king-stage {
+  position: relative;
+  justify-self: center;
+  width: 180px;
+  height: 180px;
+  margin-top: -46px;
+  pointer-events: none;
+}
+.king-picks {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.pick {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+}
+.pick-name {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 15px;
+  line-height: 1.1;
+}
+.pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  padding-bottom: 4px;
+}
+/* six in one row, closer together on a narrow phone */
+.pick-row.six {
+  flex-wrap: nowrap;
+  gap: min(9px, calc((100vw - 80px - 6 * var(--swatch)) / 5));
+}
+/* the flourishes share one row, on any phone */
+.pick-row.even {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: min(7px, 1.6vw);
+  width: 100%;
+}
+.pick-row.even .chip {
+  padding: 0;
+  font-size: min(15px, 4vw);
+}
+.swatch,
+.crown-pick,
+.chip {
+  border: 2.5px solid var(--outline);
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--outline);
+  transition:
+    transform 0.07s,
+    box-shadow 0.07s;
+}
+.swatch {
+  width: var(--swatch);
+  height: var(--swatch);
+  padding: 0;
+  border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+  background: var(--c);
+}
+/* a body is a turned piece, not a bit of cloth: it has a lit side and a side in shade */
+.swatch.turned {
+  background: radial-gradient(circle at 36% 30%, var(--lit) 0 16%, var(--c) 54%, var(--shade) 100%);
+}
+.crown-pick {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 46px;
+  padding: 0;
+  border-radius: 12px 15px 13px 16px / 15px 12px 16px 13px;
+}
+.chip {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 12px 15px 13px 16px / 15px 12px 16px 13px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 15px;
+}
+/* what he has on is pressed in */
+.swatch[aria-pressed='true'],
+.crown-pick[aria-pressed='true'],
+.chip[aria-pressed='true'] {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--outline);
+}
+.crown-pick[aria-pressed='true'],
+.chip[aria-pressed='true'] {
+  background: var(--gold);
+}
+/* a pale ring and a dark one inside it: one of the two shows on any colour */
+.swatch[aria-pressed='true'] {
+  box-shadow:
+    0 1px 0 var(--outline),
+    inset 0 0 0 3px var(--cream),
+    inset 0 0 0 5px var(--outline);
+}
+.sheet.king-sheet .btn {
+  margin-top: 4px;
+}
+/* a tall phone has room for him to stand larger, and clear of the title */
+@media (min-height: 760px) {
+  .king-stage {
+    width: 220px;
+    height: 220px;
+    margin-top: -26px;
+  }
+}
+/* a short phone: everything a size down, so the sheet fits without scrolling */
+@media (max-height: 680px) and (max-width: 599px), (max-height: 400px) {
+  .sheet.king-sheet {
+    --swatch: 30px;
+    gap: 6px;
+    padding-top: 12px;
+    padding-bottom: 14px;
+  }
+  .sheet.king-sheet h2 {
+    font-size: 22px;
+  }
+  .king-picks {
+    gap: 6px;
+  }
+  .pick {
+    gap: 4px;
+  }
+  .pick-name {
+    font-size: 13.5px;
+  }
+  .crown-pick {
+    width: 52px;
+    height: 40px;
+  }
+  .chip {
+    height: 34px;
+  }
+  .sheet.king-sheet .btn {
+    height: 48px;
+    margin-top: 2px;
+  }
+}
+/* shorter still: he stands a little smaller */
+@media (max-height: 540px) and (max-width: 599px), (max-height: 330px) {
+  .king-stage {
+    width: 150px;
+    height: 150px;
+    margin-top: -38px;
+  }
+}
+/* a phone on its side: he stands on the left, and the choices go beside him */
+@media (max-height: 680px) and (min-width: 600px) {
+  .sheet.king-sheet {
+    width: min(590px, 100%);
+    grid-template-columns: 190px minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 22px;
+  }
+  .sheet.king-sheet h2 {
+    grid-area: 1 / 1;
+  }
+  .king-stage {
+    grid-area: 2 / 1;
+    align-self: center;
+  }
+  .sheet.king-sheet .btn {
+    grid-area: 3 / 1;
+  }
+  .king-picks {
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: center;
+  }
+}
+
+/* ───────────────────────────── looking back at a move ───────────────────────────── */
+
+/* Stacked, this is the wall the board sits in, grown taller: it stops where its contents
+   do, so the top of the tower still shows over it. Side by side it takes the whole window. */
+.review-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: 12px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s,
+    visibility 0s 0.2s;
+  z-index: 15;
+  --c: #fff;
+}
+.review-overlay.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+/* its shadow on the scene, as under the other wall */
+.review-overlay::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -20px;
+  height: 34px;
+  background: linear-gradient(to top, rgba(6, 3, 20, 0.6), rgba(6, 3, 20, 0.22) 55%, rgba(6, 3, 20, 0));
+  pointer-events: none;
+}
+.rv-wall {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px calc(14px + env(safe-area-inset-bottom));
+  background-color: var(--wall);
+  background-image: linear-gradient(180deg, rgba(110, 96, 190, 0.22) 0, rgba(20, 12, 46, 0) 46px, rgba(12, 7, 30, 0.42) 100%), var(--stone);
+  box-shadow: inset 0 2px 0 #4a3e8d;
+}
+.rv-wall > * {
+  width: min(100%, 600px);
+}
+.landscape .review-overlay {
+  top: 0;
+  padding-top: 0;
+}
+.landscape .review-overlay::before,
+.landscape .review-overlay > .battlements {
+  display: none;
+}
+.landscape .rv-wall {
+  padding-top: calc(12px + env(safe-area-inset-top));
+  box-shadow: none;
+}
+.landscape .rv-wall > * {
+  width: min(100%, 1000px);
+}
+.rv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rv-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.rv-title .mark-dot {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2.5px solid var(--outline);
+  border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+  background: var(--c);
+  color: #14102c;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 17px;
+}
+.rv-title .mark-dot svg {
+  width: 19px;
+  height: 19px;
+}
+.rv-title b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 21px;
+  line-height: 1.1;
+  color: var(--c);
+}
+.rv-title .sub {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b9afdf;
+}
+/* The board, a note under it saying what each arrow is, and the way to the next move. */
+.rv-body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.rv-board {
+  flex: 0 0 auto;
+  padding-top: 3px;
+}
+.rv-board .board {
+  --board: var(--rv-board);
+}
+.rv-side {
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.landscape .rv-body {
+  flex: 1 1 0;
+  flex-direction: row;
+  justify-content: center;
+  align-items: stretch;
+  gap: 18px;
+}
+.landscape .rv-side {
+  flex: 1 1 0;
+  max-width: 320px;
+  padding-top: 3px;
+}
+/* Room for four lines whatever the move, so the wall does not jump about between moves. */
+.rv-note {
+  min-height: 118px;
+  padding: 10px 12px 9px;
+  transform: rotate(-0.5deg);
+}
+.landscape .rv-note {
+  min-height: 0;
+}
+.rv-lines {
+  display: grid;
+  gap: 1px;
+}
+.rv-line {
+  display: grid;
+  grid-template-columns: 11px auto auto 1fr;
+  align-items: baseline;
+  gap: 7px;
+  min-height: 24px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.rv-line + .rv-line {
+  border-top: 1px solid rgba(45, 34, 71, 0.14);
+  padding-top: 3px;
+}
+/* the dot is the colour of the arrow it explains */
+.rv-line i {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--outline);
+  border-radius: 50%;
+  background: var(--c);
+  align-self: center;
+}
+.rv-line .who {
+  min-width: 58px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.rv-line b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 16px;
+}
+.rv-line .note {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: right;
+}
+/* Beside the board the note is narrow: what each move is goes on a line of its own. */
+.landscape .rv-line {
+  grid-template-columns: 11px auto 1fr;
+  row-gap: 0;
+  padding-bottom: 4px;
+}
+.landscape .rv-line .who {
+  min-width: 0;
+}
+.landscape .rv-line .note {
+  grid-column: 2 / -1;
+  text-align: left;
+}
+.rv-nav {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding-bottom: 5px;
+}
+.rv-nav .btn {
+  height: 46px;
+  font-size: 16.5px;
+}
+
+/* ───────────────────────────── odds and ends ───────────────────────────── */
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 20px) rotate(-1deg);
+  padding: 8px 14px;
+  border: 2px solid var(--outline);
+  border-radius: 9px 12px 10px 13px;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13.5px;
+  /* one line where it fits, two on a narrow screen */
+  width: max-content;
+  max-width: calc(100% - 24px);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  z-index: 30;
+}
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0) rotate(-1deg);
+}
+
+.safe-probe {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title span,
+  .chase.danger,
+  .hint.gem .icon {
+    animation: none;
+  }
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Development only: shows the game at a chosen size, e.g. /dev/frame.html?w=390&h=844
+     (several sizes: ?sizes=390x844,360x640,718x512). Not part of the build. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Brilliancy — size check</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 12px;
+        background: #2b2b33;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        font: 12px system-ui;
+        color: #ccc;
+      }
+      figure {
+        margin: 0;
+      }
+      iframe {
+        display: block;
+        border: 0;
+        background: #000;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      const q = new URLSearchParams(location.search);
+      const sizes = (q.get('sizes') || `${q.get('w') || 390}x${q.get('h') || 844}`).split(',');
+      // Anything else on the address goes on to the game: ?seed=k7m2qx, ?rivals=30.
+      for (const key of ['sizes', 'w', 'h']) q.delete(key);
+      const rest = q.toString();
+      for (const size of sizes) {
+        const [w, h] = size.split('x').map(Number);
+        const fig = document.createElement('figure');
+        const frame = document.createElement('iframe');
+        frame.src = '/' + (rest ? '?' + rest : '');
+        frame.style.width = w + 'px';
+        frame.style.height = h + 'px';
+        fig.append(frame, Object.assign(document.createElement('figcaption'), { textContent: size }));
+        document.body.append(fig);
+      }
+    </script>
+  </body>
+</html>

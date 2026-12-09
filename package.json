@@ -1,0 +1,35 @@
+{
+  "name": "brilliancy-game",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Brilliancy — find the strong chess move few players see, and outclimb the pawn storm.",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/make-licences.mjs && tsc --noEmit && vite build",
+    "build:artifact": "node scripts/make-licences.mjs && tsc --noEmit && vite build --mode artifact",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build:reddit": "node scripts/make-licences.mjs && tsc --noEmit && tsc --noEmit -p server && vite build -c vite.reddit.config.ts && vite build -c vite.reddit.config.ts --mode server",
+    "reddit:login": "devvit login",
+    "reddit:upload": "npm run build:reddit && devvit upload",
+    "reddit:playtest": "devvit playtest"
+  },
+  "dependencies": {
+    "@devvit/web": "0.15.3",
+    "@hono/node-server": "^2.1.6",
+    "chess.js": "^1.4.0",
+    "hono": "^4.13.17"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "devvit": "0.15.3",
+    "onnxruntime-web": "^1.31.1",
+    "stockfish": "^19.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "license": "BSD-3-Clause"
+}

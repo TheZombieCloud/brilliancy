@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Development only: the post as it sits in the feed (reddit/splash.html), at the width of
+     a phone and of a desktop feed, 512 tall as Reddit shows it. `npm run dev`, then
+     http://localhost:5173/dev/card.html (add ?at=4.2 to see it 4.2 seconds after the
+     pieces go up, ?day=2026-12-09 for that day's climb, ?players=0 for one nobody has
+     played, ?mine=87 for one the player has played, or ?fail for the card when the server
+     gives no answer). vite.config.ts answers it in the server's place. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Brilliancy: the feed card</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: flex-start;
+        background: #3a3a3a;
+      }
+      iframe {
+        display: block;
+        height: 512px;
+        border: 0;
+        border-radius: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe style="width: 360px"></iframe>
+    <iframe style="width: 700px"></iframe>
+    <script type="module">
+      for (const frame of document.querySelectorAll('iframe')) frame.src = '/reddit/splash.html' + location.search;
+    </script>
+  </body>
+</html>
