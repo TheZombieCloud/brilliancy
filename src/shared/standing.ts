@@ -13,6 +13,8 @@ export interface Score {
   floor: number;
   /** How their king is turned out, where it is known. */
   look?: Look;
+  /** Their Reddit avatar's picture, if they have one. */
+  avatar?: string;
 }
 
 export interface Standing {
@@ -57,6 +59,7 @@ export interface ListedScore {
   name: string;
   floor: number;
   look?: Look;
+  avatar?: string;
   /** This row is the player's own. */
   me: boolean;
 }
@@ -65,9 +68,9 @@ export interface ListedScore {
  * Everybody on a climb, best first. `mine` is the player's own counted score, or null if
  * they have none on it. Among players level on floors, the player is listed first.
  */
-export function listScores(others: Score[], mine: { floor: number; look?: Look } | null, myName = 'You'): ListedScore[] {
-  const all: Omit<ListedScore, 'rank'>[] = others.map((score) => ({ name: score.name, floor: score.floor, look: score.look, me: false }));
-  if (mine) all.push({ name: myName, floor: mine.floor, look: mine.look, me: true });
+export function listScores(others: Score[], mine: { floor: number; look?: Look; avatar?: string } | null, myName = 'You'): ListedScore[] {
+  const all: Omit<ListedScore, 'rank'>[] = others.map((score) => ({ name: score.name, floor: score.floor, look: score.look, avatar: score.avatar, me: false }));
+  if (mine) all.push({ name: myName, floor: mine.floor, look: mine.look, avatar: mine.avatar, me: true });
   all.sort((a, b) => b.floor - a.floor || Number(b.me) - Number(a.me));
   let rank = 0;
   return all.map((row, i) => {

@@ -326,6 +326,9 @@ export class App {
     style.setProperty('--board', `${board}px`);
     style.setProperty('--panel-w', `${panelW}px`);
     style.setProperty('--panel-h', `${panelH}px`);
+    // On the result screen the wall rises over the foot of the tower, for a longer list of
+    // moves, but leaves the king and the sky above him.
+    style.setProperty('--over-rise', `${landscape ? 0 : Math.max(0, Math.min(140, Math.floor(H - panelH - Math.max(150, H * 0.27))))}px`);
     style.setProperty('--scene-w', `${focus.w}px`);
     style.setProperty('--scene-h', `${focus.h}px`);
     // The title fills the sky above the tower without crowding it.
@@ -774,7 +777,7 @@ export class App {
       } else {
         // (No way to share here, as on most desktop browsers: it goes on the clipboard.)
         const copied = await this.copy(text);
-        this.toast(copied ? 'Copied, you can paste it anywhere.' : "Couldn't share it, sorry.");
+        this.toast(copied ? 'Copied.' : "Couldn't share it, sorry.");
       }
       return;
     }
@@ -786,12 +789,12 @@ export class App {
       this.toast("Couldn't put it up, sorry.");
     } else if (summary.share === 'link') {
       const copied = await this.copy(where);
-      this.toast(copied ? 'Link copied. Anyone who opens it gets the same positions.' : "Couldn't copy the link, sorry.");
+      this.toast(copied ? 'Link copied. Same positions for anyone who opens it.' : "Couldn't copy the link, sorry.");
     } else {
       // It is a post now: there is nothing more to put up, only a result to copy.
       summary.share = 'result';
       this.results.setShare('result');
-      this.toast('Posted, so anyone who plays it gets the same positions as you.');
+      this.toast('Posted. Anyone who plays it gets your positions.');
     }
   }
 
@@ -805,7 +808,7 @@ export class App {
     const ok = await social.comment(shareText(summary).split('\n').join('  \n'));
     if (this.summary !== summary) return;
     if (ok) this.results.commented();
-    this.toast(ok ? 'Posted as a comment on the post.' : "Couldn't post the comment, sorry.");
+    this.toast(ok ? 'Commented.' : "Couldn't post the comment, sorry.");
   }
 
   /** Join the community the game is in. */

@@ -620,6 +620,9 @@ button {
   background: linear-gradient(to top, rgba(6, 3, 20, 0.6), rgba(6, 3, 20, 0.22) 55%, rgba(6, 3, 20, 0));
   pointer-events: none;
 }
+#app[data-view='over']:not(.landscape) .panel {
+  height: calc(var(--panel-h) + var(--over-rise, 0px));
+}
 .landscape .panel {
   left: auto;
   right: 16px;
@@ -1359,8 +1362,8 @@ button {
   overflow-y: auto;
   scrollbar-width: thin;
 }
-.scoresheet:has(.over-board:not([hidden])) .moves {
-  min-height: 68px;
+.scoresheet .moves {
+  min-height: 104px;
 }
 .over-head {
   flex: 0 0 auto;
@@ -1491,6 +1494,10 @@ button {
 }
 .over-tally {
   flex: 0 0 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   padding-top: 7px;
   border-top: 2px solid var(--ink);
   font-size: 12px;
@@ -1676,7 +1683,7 @@ button {
 }
 .scores-row {
   display: grid;
-  grid-template-columns: 26px 22px minmax(0, 1fr) auto;
+  grid-template-columns: 26px 28px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   height: 36px;
@@ -1715,6 +1722,76 @@ button {
 }
 .scores-row.me .rank {
   color: var(--ink);
+}
+/* The top three: their place on a medal, and a crown for the first. */
+.scores-row.top .rank,
+.over-board .row.top .rank {
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: var(--medal);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 12px;
+  line-height: 1;
+}
+.over-board .row.top .rank {
+  justify-self: start;
+  width: 19px;
+  height: 19px;
+  font-size: 11px;
+}
+.over-board .row.top {
+  align-items: center;
+}
+.top-1 {
+  --medal: #ffc94a;
+}
+.top-2 {
+  --medal: #d9dce6;
+}
+.top-3 {
+  --medal: #d79a62;
+}
+.scores-row.top-1:not(.me) {
+  background: linear-gradient(90deg, rgba(255, 201, 74, 0.38), rgba(255, 201, 74, 0));
+}
+.scores-row.top-1 .name::before,
+.over-board .row.top-1 .who::before {
+  content: '♔ ';
+  color: #a3432c;
+}
+/* A Reddit avatar: the snoo's head and shoulders in a round frame. */
+.avatar {
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: #e9e3f7;
+  object-fit: cover;
+  object-position: 50% 10%;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+.scores-row .avatar {
+  justify-self: center;
+}
+.over-board .who .avatar,
+.fc-podium .who .avatar {
+  margin: -2px 5px 0 0;
+}
+/* The player's own row stays in sight at the top or foot of a long list. */
+.scores-row.me {
+  position: sticky;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 0 0 1px rgba(45, 34, 71, 0.2), 0 2px 6px rgba(27, 19, 53, 0.18);
 }
 .scores-gap {
   height: 22px;

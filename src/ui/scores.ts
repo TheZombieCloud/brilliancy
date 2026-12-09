@@ -6,6 +6,7 @@ import { dailySeed } from '../shared/run.ts';
 import type { Route } from '../shared/run.ts';
 import { listScores, shownRows } from '../shared/standing.ts';
 import type { Score } from '../shared/standing.ts';
+import { avatarImg, myAvatar } from './avatar.ts';
 import { el } from './dom.ts';
 import { routeName } from './names.ts';
 
@@ -52,16 +53,21 @@ export class ScoresSheet {
     const today = route.kind === 'daily' && route.date === dailySeed().date;
     this.title.textContent = today ? "Today's scores" : routeName(route);
 
-    const scores = listScores(others, mine);
+    const scores = listScores(others, mine && { ...mine, avatar: myAvatar() });
     const at = scores.findIndex((row) => row.me);
     let own: HTMLElement | null = null;
     this.list.replaceChildren(
       ...shownRows(scores.length, at).map((index) => {
         if (index < 0) return el('div', { class: 'scores-gap', text: '…' });
         const score = scores[index];
-        const row = el('div', { class: score.me ? 'scores-row me' : 'scores-row' }, [
+        const row = el('div', { class: `scores-row${score.me ? ' me' : ''}${score.rank <= 3 ? ` top top-${score.rank}` : ''}` }, [
           el('span', { class: 'rank', text: String(score.rank) }),
-          score.look ? kingPicture(score.look) : el('span'),
+          // Their Reddit avatar where they have one, or else their king.
+          score.avatar
+            ? avatarImg(score.avatar, 28, () => (score.look ? kingPicture(score.look) : el('span')))
+            : score.look
+              ? kingPicture(score.look)
+              : el('span'),
           el('span', { class: 'name', text: score.name }),
           el('span', { class: 'fl', text: String(score.floor) }),
         ]);
@@ -71,7 +77,7 @@ export class ScoresSheet {
     );
 
     const notes: string[] = [];
-    if (!mine) notes.push("You haven't played this one yet, so your first run will be the one that counts.");
+    if (!mine) notes.push('Your first run on this one is the one that counts.');
     if (standIns && others.length) notes.push('In the demo the other players are bots.');
     this.note.textContent = notes.join(' ');
     this.note.hidden = notes.length === 0;

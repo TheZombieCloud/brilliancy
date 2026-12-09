@@ -101,15 +101,15 @@ export class Menu {
         el('li', {}, [
           stack(['stone', 'stone', 'stone']),
           // "and up": the number is where a best move starts, not where it stops.
-          el('span', { html: `The best move builds <b>+${best.floors}</b> floors, and more if every other move is much worse.` }),
+          el('span', { html: `Best move: <b>+${best.floors}</b> floors. More if it's the only good one.` }),
         ]),
         el('li', {}, [
           stack(['stone', 'gold', 'diamond']),
-          el('span', { html: `You get <b>${rungs}…</b> on top if not many people find it, and there's no limit.` }),
+          el('span', { html: `Few people find it? <b>${rungs}…</b> extra.` }),
         ]),
         el('li', {}, [
           pawns(),
-          el('span', { html: `A blunder costs <b>${-blunder.floors}</b> floors, and the pawns get faster the higher you go.` }),
+          el('span', { html: `Blunder: <b>${signed(blunder.floors)}</b>. The pawns speed up as you climb.` }),
         ]),
       ]),
       el('div', { class: 'links' }, [scoring, king]),
@@ -218,7 +218,7 @@ export function scoringSheet(onClose: () => void): HTMLElement {
   );
 
   // What a best move gets on top when nothing else is close: the first three steps.
-  const onlyMove = `A best move gets +1 more if the next best gives up ${leadForBonus(1)}%, +2 at ${leadForBonus(2)}%, +3 at ${leadForBonus(3)}% and so on.`;
+  const onlyMove = `Only move: +1 if the next best loses ${leadForBonus(1)}%, +2 at ${leadForBonus(2)}%, +3 at ${leadForBonus(3)}%…`;
 
   // The rarity ladder, as far as the rung that makes a brilliancy. It has no top.
   const { greatFrom, brilliantFrom, floorsPerRung } = SCORING.rarity;
@@ -252,7 +252,7 @@ export function scoringSheet(onClose: () => void): HTMLElement {
     el('h3', { text: 'A best move few people find' }),
     rarity,
     ...(capped.length ? [fine(`A rare ${cappedNames} move gets +${cap} at most.`)] : []),
-    fine(`The pawns start at ${STORM.baseSpeed} floors a second, get ${quicker}% faster with every floor, and speed up when you're over ${STORM.leash} floors ahead.`),
+    fine(`Pawns: ${STORM.baseSpeed} floors a second at the start, ${quicker}% faster each floor, faster still when you're ${STORM.leash}+ floors ahead.`),
     close,
   ]);
 }

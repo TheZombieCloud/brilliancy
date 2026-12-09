@@ -9,9 +9,16 @@
 //                           player picked, or a moderator gave them, is never replaced.
 //   joined          hash    user -> "1" once they joined from the game
 //   flair:daily     string  id of the community's "Daily" post flair
+//   podium:{user}   string  their place in the top three of yesterday's daily climb
+//                           ({ rank, number } as JSON), worn in their flair for a day
+//   podium:last     string  who those three are (JSON list), so the tag comes off again
+//   wins:{user}     string  daily climbs they finished first on
+//   gems:{user}     string  brilliant moves on their counted runs
 import { context, reddit, redis } from '@devvit/web/server';
 import { playerFlair } from '../src/shared/flair.ts';
+import type { FlairStats, Podium } from '../src/shared/flair.ts';
 import { dailySeed } from '../src/shared/run.ts';
+import { board } from './store.ts';
 
 const DAY = 86400000;
 
@@ -27,7 +34,8 @@ export async function streakOf(user: string): Promise<number> {
  * A counted run was recorded. On today's daily climb it keeps the streak going, and any
  * counted run can raise the best floor. Returns the streak and the best as they stand now.
  */
-export async function afterRun(user: string, seed: string, floor: number): Promise<{ streak: number; best: number }> {
+export async function afterRun(user: string, seed: string, floor: number, gems = 0): Promise<{ streak: number; best: number }> {
+  if (gems > 0) await redis.incrBy(`gems:${user}`, gems);
   const today = dailySeed();
   if (seed === today.seed) {
     const before = await redis.hGet(`streak:${user}`, 'day');
@@ -40,14 +48,71 @@ export async function afterRun(user: string, seed: string, floor: number): Promi
   const best = Math.max(floor, Number((await redis.get(`best:${user}`)) ?? 0));
   await redis.set(`best:${user}`, String(best));
   const streak = await streakOf(user);
-  await setFlair(user, best, streak);
+  await setFlair(user, await statsOf(user));
   return { streak, best };
 }
 
+async function podiumOf(user: string): Promise<Podium | null> {
+  const raw = await redis.get(`podium:${user}`);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as Podium;
+  } catch {
+    return null;
+  }
+}
+
+/** What the player's flair is made from. */
+async function statsOf(user: string): Promise<FlairStats> {
+  const [best, streak, podium, wins, gems] = await Promise.all([
+    redis.get(`best:${user}`),
+    streakOf(user),
+    podiumOf(user),
+    redis.get(`wins:${user}`),
+    redis.get(`gems:${user}`),
+  ]);
+  return { best: Number(best ?? 0), streak, podium, wins: Number(wins ?? 0), gems: Number(gems ?? 0) };
+}
+
+/** Sets the player's flair again from what is kept for them. */
+async function refreshFlair(user: string): Promise<void> {
+  await setFlair(user, await statsOf(user));
+}
+
+/**
+ * When the day's post goes up: yesterday's top three get their place in their flair (and
+ * the three before them lose theirs), and the post gets a comment from the app with
+ * their names, stickied, so they are the first thing anyone reading the post sees.
+ */
+export async function crownYesterday(postId: string): Promise<void> {
+  const { seed, number } = dailySeed(new Date(Date.now() - DAY));
+  const top = (await board(seed, null)).slice(0, 3);
+  let before: string[] = [];
+  try {
+    before = JSON.parse((await redis.get('podium:last')) ?? '[]') as string[];
+  } catch {
+    before = [];
+  }
+  if (before.length) await redis.del(...before.map((u) => `podium:${u}`));
+  // (Once a day: the post is only made once, so a win is only counted once.)
+  if (top[0]) await redis.incrBy(`wins:${top[0].name}`, 1);
+  for (const [i, s] of top.entries()) {
+    const key = `podium:${s.name}`;
+    await redis.set(key, JSON.stringify({ rank: i + 1, number }));
+    await redis.expire(key, 2 * 86400);
+  }
+  await redis.set('podium:last', JSON.stringify(top.map((s) => s.name)));
+  for (const user of new Set([...before, ...top.map((s) => s.name)])) await refreshFlair(user);
+  if (!top.length) return;
+  const lines = top.map((s, i) => `${i + 1}. u/${s.name}, floor ${s.floor}`);
+  const comment = await reddit.submitComment({ id: postId as `t3_${string}`, text: [`Top of No. ${number} yesterday:`, '', ...lines].join('\n') });
+  await comment.distinguish(true).catch((error: unknown) => console.warn('sticky failed', error));
+}
+
 /** The player's flair in the community: the piece their best floor has earned them, and their streak. */
-async function setFlair(user: string, best: number, streak: number): Promise<void> {
+async function setFlair(user: string, stats: FlairStats): Promise<void> {
   const subredditName = context.subredditName;
-  const flair = playerFlair(best, streak);
+  const flair = playerFlair(stats);
   if (!subredditName || !flair) return;
   try {
     const [ours, sub] = await Promise.all([redis.hGet('flair:ours', user), reddit.getCurrentSubreddit()]);
@@ -74,7 +139,7 @@ export async function forgetSocial(user: string): Promise<void> {
       console.warn('flair removal failed', error);
     }
   }
-  await redis.del(`streak:${user}`, `best:${user}`);
+  await redis.del(`streak:${user}`, `best:${user}`, `podium:${user}`, `wins:${user}`, `gems:${user}`);
   await redis.hDel('flair:ours', [user]);
   await redis.hDel('joined', [user]);
 }
@@ -86,8 +151,8 @@ export async function join(user: string): Promise<boolean> {
   try {
     await reddit.subscribeToCurrentSubreddit();
   } catch (error) {
-    if (String(error).includes('permission')) return false;
-    throw error;
+    console.warn('join refused', error);
+    return false;
   }
   await redis.hSet('joined', { [user]: '1' });
   return true;

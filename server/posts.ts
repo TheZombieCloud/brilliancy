@@ -8,7 +8,8 @@
 import { context, reddit, redis } from '@devvit/web/server';
 import type { ClimbPostData } from '../src/reddit/api.ts';
 import { dailySeed } from '../src/shared/run.ts';
-import { flairDaily } from './social.ts';
+import { cardFirst } from './card.ts';
+import { crownYesterday, flairDaily } from './social.ts';
 import { mine, playersOn, today } from './store.ts';
 
 /** Climbs one player may post in a day. */
@@ -42,7 +43,8 @@ async function yesterdaysTop(): Promise<string> {
 
 async function makeDailyPost(key: string): Promise<string> {
   const { seed, number } = dailySeed();
-  const data: ClimbPostData = { seed, by: null };
+  // (The post carries its first position, so the card in the feed can draw it at once.)
+  const data: ClimbPostData = { seed, by: null, first: JSON.stringify(await cardFirst(seed)) };
   const date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const dare = await yesterdaysTop().catch(() => '');
   const post = await reddit.submitCustomPost({
@@ -53,6 +55,7 @@ async function makeDailyPost(key: string): Promise<string> {
   await redis.set(`post:${post.id}`, JSON.stringify(data));
   await redis.set(key, post.id);
   await flairDaily(post.id);
+  await crownYesterday(post.id).catch((error: unknown) => console.warn('podium failed', error));
   return post.id;
 }
 
@@ -91,7 +94,7 @@ export async function postClimb(user: string, seed: string): Promise<string> {
   const made = await redis.incrBy(count, 1);
   await redis.expire(count, 2 * 86400);
   if (made > MADE_PER_DAY) throw new Error('too many');
-  const data: ClimbPostData = { seed, by: user };
+  const data: ClimbPostData = { seed, by: user, first: JSON.stringify(await cardFirst(seed)) };
   const floor = await mine(seed, user).catch(() => null);
   const title = floor !== null ? `Brilliancy climb by u/${user}: floor ${floor} to beat` : `Brilliancy climb by u/${user}`;
   const post = await reddit.submitCustomPost({

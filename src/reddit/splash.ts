@@ -4,23 +4,25 @@
 // him. The card plays a move or two on the position to show what a move does: a blunder
 // takes floors off the rook and the pawns jump, a good move builds some. It never plays
 // one of the best moves, so the answer is still the player's to find. Under the diagram is
-// the big button, with how many have played and the top floor on its second line. A tap
-// anywhere opens the game.
+// the big button, with how many have played and the top floor on its second line. Once
+// anybody has played, the top three are on a scoreboard pinned up beside it: under the
+// diagram on a phone, in the corner on a wider card. A tap anywhere opens the game.
 // It has no bank of positions and no chess rules in it, so it stays light: the server says
 // where the pieces stand and which moves to play (server/first.ts).
 import '../styles.css';
 import './card.css';
-import { requestExpandedMode } from '@devvit/web/client';
+import { context, requestExpandedMode } from '@devvit/web/client';
 import { Scene } from '../scene/scene.ts';
 import type { FloorKind } from '../scene/scene.ts';
 import { CROWN_HW } from '../scene/sprites.ts';
 import { clamp } from '../scene/util.ts';
 import { STORM } from '../shared/config.ts';
+import { avatarImg } from '../ui/avatar.ts';
 import { el, letterOutline } from '../ui/dom.ts';
 import { GRADES, gradeTitle, signed } from '../ui/grades.ts';
 import { titleElement } from '../ui/menu.ts';
 import { installTextures } from '../ui/textures.ts';
-import type { CardResponse, FirstPosition, Try } from './api.ts';
+import type { CardResponse, FirstPosition, Leader, Try } from './api.ts';
 import { CardBoard } from './board.ts';
 import { call } from './call.ts';
 
@@ -86,7 +88,28 @@ const mount = el('div', { class: 'paper fc-mount', role: 'img', 'aria-label': 'T
 const playName = el('span', { text: 'Play' });
 const playNote = el('small');
 const play = el('button', { class: 'btn gold fc-play' }, [playName, playNote]);
-card.append(canvas, title, mount, play);
+const podium = el('ol', { class: 'paper fc-podium', 'aria-label': 'Top scores', hidden: true });
+card.append(canvas, title, mount, podium, play);
+
+/** The top three, once the server has said. */
+let leaders: Leader[] = [];
+/** A row of the scoreboard is this tall, and the paper round them this much. */
+const ROW = 24;
+const PODIUM_PAD = 14;
+
+function showLeaders(list: Leader[]): void {
+  leaders = list.slice(0, 3);
+  podium.replaceChildren(
+    ...leaders.map((l, i) =>
+      el('li', { class: `top-${i + 1}` }, [
+        el('span', { class: 'medal', text: String(i + 1) }),
+        el('span', { class: 'who' }, [...(l.avatar ? [avatarImg(l.avatar, 18)] : []), l.name]),
+        el('b', { text: String(l.floor) }),
+      ]),
+    ),
+  );
+  layout();
+}
 
 /** False when the server could not say where the pieces stand: the rook then has the card to itself. */
 let withBoard = true;
@@ -115,6 +138,17 @@ function layout(): void {
   for (const [name, px] of Object.entries(sizes)) card.style.setProperty(`--fc-${name}`, `${px}px`);
   mount.hidden = !withBoard;
   board.size(side);
+  // The scoreboard: on a phone under the diagram, with as many rows as there is room for
+  // above the button; on a wider card in the corner beside the button, clear of the rook.
+  const boardFoot = withBoard ? top + PINS + side + CAPTION + 6 : titleTop + w * titleOver + 10;
+  const rows = wide ? leaders.length : Math.min(leaders.length, Math.floor((playTop - 2 - boardFoot - PODIUM_PAD) / ROW));
+  podium.hidden = rows <= 0;
+  [...podium.children].forEach((li, i) => ((li as HTMLElement).hidden = i >= rows));
+  const podiumW = wide ? Math.min(220, W - left - w - 40) : w;
+  const podiumTop = wide ? H - 14 - (rows * ROW + PODIUM_PAD) : boardFoot;
+  const podiumLeft = wide ? W - podiumW - left : left;
+  for (const [name, px] of Object.entries({ 'podium-left': podiumLeft, 'podium-top': podiumTop, 'podium-w': podiumW, row: ROW }))
+    card.style.setProperty(`--fc-${name}`, `${px}px`);
   // The rook has what is left beside the diagram. On a wide card a floor is kept small
   // enough for the numbers that fly off the rook to stay clear of the diagram and the edge.
   // On a phone that would leave the rook, the king and the pawns too small to see, so the
@@ -334,6 +368,18 @@ if (!noMotion) {
   watch();
 }
 
+/** The first position the post was made with, so the board can go up before the server answers. Null on older posts. */
+function postedFirst(): FirstPosition | null {
+  try {
+    const raw = (context.postData as { first?: unknown } | undefined)?.first;
+    return typeof raw === 'string' ? (JSON.parse(raw) as FirstPosition) : null;
+  } catch {
+    return null;
+  }
+}
+const early = postedFirst();
+if (early) arrive(early);
+
 call<CardResponse>('card')
   .then((c) => {
     // The button's second line, as on the title screen: what the player is up against.
@@ -341,9 +387,11 @@ call<CardResponse>('card')
     playName.textContent = played ? 'Practice' : 'Play';
     if (played) playNote.textContent = `you got to floor ${c.mine} · top ${c.top}`;
     else playNote.textContent = c.players ? `${c.players} played · top floor ${c.top}` : 'be the first to play';
-    arrive(c.first);
+    if (!early) arrive(c.first);
+    if (c.leaders?.length) showLeaders(c.leaders);
   })
   .catch(() => {
+    if (early) return;
     withBoard = false;
     layout();
   })

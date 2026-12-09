@@ -4,22 +4,40 @@ A daily chess game where every good move builds the player's rook taller while a
 
 ## How it works
 
-Each day there is a new climb made of positions from real chess games, and everyone gets the same positions in the same order, starting with easy ones. The player's king stands on top of a rook and every move the player finds adds floors to it, while the pawns keep climbing underneath the whole time. There is no pause, and the run ends when the pawns reach the king.
+A new climb every day: positions from real games, the same for everyone, easy ones first. Your king stands on a rook. Good moves build it up. Pawns climb after you the whole time, with no pause. When they reach the king, the run is over.
 
-Every move is judged on how good it is first and on how rare it is second:
+| Move | Floors | Pawns |
+| --- | --- | --- |
+| Best | +8 and up | |
+| Excellent | +5 | |
+| Good | +2 | |
+| Inaccuracy | +1 | |
+| Mistake | 0 | +2 sec |
+| Blunder | −2 | +4 sec |
 
-- The best move builds 8 floors, and more if every other move in that position is much worse
-- An excellent move builds 5, a good move builds 2 and an inaccuracy builds 1
-- A mistake builds nothing and hands the pawns 2 seconds
-- A blunder costs 2 floors and hands the pawns 4 seconds
+A best move few people find gets extra: +2 at 1 in 4, +4 at 1 in 8, +6 at 1 in 16, and so on. The rare ones slow the pawns for a few seconds too. The pawns speed up as you climb.
 
-A best move that not many players find gets more floors on top of that: +2 if only 1 player in 4 finds it, +4 at 1 in 8, +6 at 1 in 16 and so on with no limit, and the rare ones slow the pawns down for a few seconds as well. The pawns also get faster the higher the player climbs.
+**One try counts.** Your first run on a climb goes on the scores. After that it's practice, as often as you like. While you climb you see your place, and the king of the next player up waits beside the tower where they stopped.
 
-Only the player's first run on a climb counts, and after that they can play it as many times as they want for practice. During the counted run the corner shows the player's place and how many floors ahead the next player up is, and that player's king waits beside the tower at the floor they reached, so the player can see who they are about to pass. The scores list has everyone's first run on the climb, best first, and the result screen shows the players just above and below the player's score. A practice run never goes in the list, but the result says what place it would have had.
+**Flair.** Your user flair shows your best floor and the piece it's earned (knight at 50, bishop 90, rook 130, queen 180, king 250), or a title if you've earned one:
 
-Playing the daily climb on days in a row builds a streak, and the player's flair in the community shows the chess piece their best floor has earned (a pawn to begin with, then a knight at floor 50, a bishop at 90, a rook at 130, a queen at 180 and a king at 250), along with that floor and their streak. The game only ever changes a flair it set itself, so a flair a player chose or a moderator gave them stays as it is.
+| Title | How |
+| --- | --- |
+| ♔ Champion of No. 12 | #1 on yesterday's daily climb (worn for a day) |
+| #2 / #3 on No. 12 | 2nd or 3rd yesterday (worn for a day) |
+| ♔ Grandmaster | won 3 daily climbs |
+| ⚡ Stormbreaker | reached floor 300 |
+| 30 days, never missed | a 30-day streak |
+| !! Brilliant mind | 25 brilliant moves |
+| ♔ Daily winner | won a daily climb |
+| 7-day streak | 7 days in a row |
+| !! Brilliancy hunter | 5 brilliant moves |
 
-The player can dress their king with a body colour, a cape, a crown and a flourish he does when he passes someone, and the players below them will see that king up ahead. Any player can also start a new climb of their own and post it from their own account as its own post with its own scores (up to 5 a day).
+The game only changes a flair it set itself. A flair you picked, or a moderator gave you, stays.
+
+Each morning's post also gets a stickied comment from the app naming yesterday's top three.
+
+You can dress your king (colour, cape, crown, and a flourish when you pass someone), and players below you see him up ahead. You can also start a climb of your own and post it from your account (up to 5 a day).
 
 ## For moderators
 
@@ -35,13 +53,13 @@ Each daily post gets the community's "Daily" post flair, which the app makes the
 ## What the app does as the player
 
 - It posts a climb the player started as a new post from the player's account, only when they press "Post it" after the run (up to 5 a day)
-- It posts the player's result as a comment on the post from their account, only when they press "Comment" after a run
+- It posts the player's result as a comment on the post from their account, only when they press "Comment" after a run (that button then becomes "Share")
 - It joins the community for the player, only when they press the "Join" line after a run
 - It sets the player's user flair in the community (see above)
 
 ## Data
 
-The app stores each player's progress, their first score on each climb, their best floor, their daily streak and which positions they have answered, under their username. Any player can remove all of it with **Brilliancy: delete my data** in the subreddit menu. The counts of which moves were played have no names in them, so those stay.
+The app stores each player's progress, their first score on each climb (with the link to their Reddit avatar picture, shown beside it), their best floor, their daily streak and which positions they have answered, under their username. Any player can remove all of it with **Brilliancy: delete my data** in the subreddit menu. The counts of which moves were played have no names in them, so those stay.
 
 ## Credits
 

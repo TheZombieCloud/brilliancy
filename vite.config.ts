@@ -43,7 +43,14 @@ const cardStub = (): Plugin => ({
         .then(([first, run]) => {
           const route = run.dailyRoute(day ? new Date(day) : new Date());
           const counts = { players, top: players ? 143 : 0, mine: mine ? Number(mine) : null };
-          const answer = { seed: route.seed, kind: route.kind, number: route.number, by: null, ...counts, first: first.firstPosition(route.seed) };
+          const names = ['knightowl', 'Pawnstorm_Petra', 'quietrook'];
+          // (A stand-in picture for an avatar: on Reddit these are the players' own snoos.)
+          const face = (bg: string) =>
+            'data:image/svg+xml,' +
+            encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 60"><rect width="40" height="60" fill="${bg}"/><ellipse cx="20" cy="16" rx="12" ry="10" fill="#fff"/><circle cx="15" cy="16" r="2.2" fill="#ff4500"/><circle cx="25" cy="16" r="2.2" fill="#ff4500"/><ellipse cx="20" cy="40" rx="11" ry="14" fill="#fff"/></svg>`);
+          const pictures = [face('#7dd3fc'), undefined, face('#fca5a5')];
+          const leaders = names.slice(0, players).map((name, i) => ({ name, floor: [143, 121, 97][i], avatar: pictures[i] }));
+          const answer = { seed: route.seed, kind: route.kind, number: route.number, by: null, ...counts, first: first.firstPosition(route.seed), leaders };
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify(answer));
         })

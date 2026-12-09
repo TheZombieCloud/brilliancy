@@ -2,11 +2,12 @@
 // The player's progress, everybody's scores, the counts of what players chose, and posting
 // a climb all go through /api (server/). The bank of positions stays in the page.
 import { telemetry } from '@devvit/analytics/client/reddit';
-import { context, showShareSheet } from '@devvit/web/client';
+import { context, navigateTo, showShareSheet } from '@devvit/web/client';
 import type { Profile, RunReport, Services } from '../game/services.ts';
 import { localServices, mergedFirsts, PROFILE_KEY } from '../game/services.ts';
 import { createSequence } from '../shared/run.ts';
 import type { CrowdCounts } from '../shared/scoring.ts';
+import { setMyAvatar } from '../ui/avatar.ts';
 import type { BoardResponse, ClimbPostData, CommentResponse, CrowdResponse, InitResponse, JoinResponse, PublishResponse, RunResponse } from './api.ts';
 import { call, journey } from './call.ts';
 
@@ -56,6 +57,7 @@ function keepFor(user: string): void {
 export async function redditServices(): Promise<Services> {
   const local = localServices(false);
   const init = await call<InitResponse>('init').catch(() => null);
+  setMyAvatar(init?.avatar ?? null);
   if (init?.user) keepFor(init.user);
   if (init?.profile) {
     // The server's copy is put on the device, joined with anything newer kept there.
@@ -136,7 +138,14 @@ export async function redditServices(): Promise<Services> {
       async join() {
         if (!loggedIn) return false;
         const { joined } = await call<JoinResponse>('join', {}).catch(() => ({ joined: false }));
-        return joined;
+        if (joined) return true;
+        // Reddit would not let the app do it: the community's own page, where its Join button is.
+        try {
+          navigateTo(`https://www.reddit.com/r/${context.subredditName ?? 'Brilliancy'}`);
+          return true;
+        } catch {
+          return false;
+        }
       },
       runStarted() {
         moves = 0;

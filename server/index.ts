@@ -5,13 +5,13 @@ import { context, createServer, getServerPort, reddit } from '@devvit/web/server
 import type { TriggerResponse, UiResponse } from '@devvit/web/shared';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import type { BoardResponse, CardResponse, ClimbPostData, CommentResponse, CrowdResponse, FirstPosition, InitResponse, JoinResponse, PublishResponse, RunResponse } from '../src/reddit/api.ts';
+import type { BoardResponse, CardResponse, ClimbPostData, CommentResponse, CrowdResponse, InitResponse, JoinResponse, PublishResponse, RunResponse } from '../src/reddit/api.ts';
 import { routeFor } from '../src/shared/run.ts';
-import { firstOf, firstPosition } from './first.ts';
+import { cardFirst } from './card.ts';
 import { climbOf, dailyPostNow, ensureDailyPost, postClimb, postUrl } from './posts.ts';
 import { journeyRoutes, trackEnd, trackMove } from './journey.ts';
 import { afterRun, commentResult, forgetSocial, hasJoined, join, streakOf } from './social.ts';
-import { board, crowd, forget, loadProfile, mine, playersOn, recordMove, recordRun, saveProfile, today } from './store.ts';
+import { avatarOf, board, crowd, forget, loadProfile, mine, playersOn, recordMove, recordRun, saveProfile, topOf } from './store.ts';
 
 const api = new Hono();
 const internal = new Hono();
@@ -37,13 +37,14 @@ const currentClimb = async (): Promise<ClimbPostData | null> => {
 
 api.get('/init', async (c) => {
   const name = await user();
-  const [profile, climb, streak, joined] = await Promise.all([
+  const [profile, climb, streak, joined, avatar] = await Promise.all([
     name ? loadProfile(name) : null,
     currentClimb(),
     name ? streakOf(name) : 0,
     name ? hasJoined(name) : false,
+    name ? avatarOf(name).catch(() => null) : null,
   ]);
-  return c.json<InitResponse>({ user: name, profile, climb, streak, joined });
+  return c.json<InitResponse>({ user: name, profile, climb, streak, joined, avatar });
 });
 
 api.post('/profile', async (c) => {
@@ -85,7 +86,7 @@ api.post('/run', async (c) => {
   const kept = await recordRun(name, seed, floor, counted, b.look);
   await trackEnd(c, floor, counted);
   // (Only the run that counts moves the streak, the best floor and the flair.)
-  const after = kept ? await afterRun(name, seed, floor) : { streak: await streakOf(name), best: null };
+  const after = kept ? await afterRun(name, seed, floor, Array.isArray(b.grades) ? Math.min(10, b.grades.filter((g) => g === 'brilliant').length) : 0) : { streak: await streakOf(name), best: null };
   return c.json<RunResponse>(after);
 });
 
@@ -125,33 +126,12 @@ api.post('/publish', async (c) => {
   }
 });
 
-const cards = new Map<string, FirstPosition>();
-
-/**
- * What the post in the feed shows of a climb's first position. Worked out once a day for
- * each climb, because what its moves are worth goes by the counts as they stood when the
- * day began, as in the game.
- */
-async function cardFirst(seed: string): Promise<FirstPosition> {
-  const key = `${seed}|${today()}`;
-  let first = cards.get(key);
-  if (!first) {
-    const { id } = firstOf(seed);
-    const counts = await crowd([id])
-      .then((all) => all[id] ?? null)
-      .catch(() => null);
-    first = firstPosition(seed, counts);
-    if (cards.size >= 200) cards.clear();
-    cards.set(key, first);
-  }
-  return first;
-}
-
 api.get('/card', async (c) => {
   const climb = await currentClimb();
   const route = climb && routeFor(climb.seed, climb.by);
   if (!route) return bad(c);
-  const [name, counts] = await Promise.all([user(), playersOn(route.seed)]);
+  // (Everything it needs at once: this is what the post in the feed waits on.)
+  const [name, counts, first, leaders] = await Promise.all([user(), playersOn(route.seed), cardFirst(route.seed), topOf(route.seed, 3)]);
   return c.json<CardResponse>({
     seed: route.seed,
     kind: route.kind,
@@ -159,7 +139,8 @@ api.get('/card', async (c) => {
     by: route.by,
     ...counts,
     mine: await mine(route.seed, name),
-    first: await cardFirst(route.seed),
+    first,
+    leaders,
   });
 });
 

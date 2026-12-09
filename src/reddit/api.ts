@@ -17,6 +17,8 @@ export interface InitResponse {
   streak: number;
   /** They joined the community from the game. */
   joined: boolean;
+  /** Their Reddit avatar's picture, or null if they have none. */
+  avatar: string | null;
 }
 
 /** POST /api/run answers with the streak and, after the run that counts, the best floor. */
@@ -86,6 +88,14 @@ export interface CardResponse {
   mine: number | null;
   /** The first position of the climb, which everyone who opens it meets first. */
   first: FirstPosition;
+  /** The top three on the climb so far, best first. */
+  leaders: Leader[];
+}
+
+export interface Leader {
+  name: string;
+  floor: number;
+  avatar?: string;
 }
 
 /** A position for the post in the feed to draw. */

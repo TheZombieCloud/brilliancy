@@ -8,6 +8,7 @@ import type { Position } from '../shared/positions.ts';
 import type { Route } from '../shared/run.ts';
 import type { MoveEval, Verdict } from '../shared/scoring.ts';
 import { listScores, standing } from '../shared/standing.ts';
+import { avatarImg, myAvatar } from './avatar.ts';
 import type { Score, Standing } from '../shared/standing.ts';
 import { BATTLEMENT_SVG, el, icon, ICONS, PEN_CIRCLE } from './dom.ts';
 import { annotation, gaveUp, GRADES, oneIn, qualityName, signed, verdictLines, verdictTitle } from './grades.ts';
@@ -117,7 +118,6 @@ export class Results {
 
   private title: HTMLElement;
   private sub: HTMLElement;
-  private place: HTMLButtonElement;
   private board: HTMLButtonElement;
   private baseSub = '';
   private comment: HTMLButtonElement;
@@ -130,13 +130,13 @@ export class Results {
   private kept: HTMLElement;
   private keptNote: HTMLElement;
   private shareLabel: HTMLElement;
+  private shareKind: ShareKind = 'result';
+  /** On Reddit the result goes up as a comment first: the share button does that until it has. */
+  private commentFirst = false;
 
   constructor() {
     this.title = el('div', { class: 'over-title' });
     this.sub = el('div', { class: 'over-sub' });
-    // (The place is also the way in to everybody's scores.)
-    this.place = el('button', { class: 'text-link over-place', hidden: true });
-    this.place.addEventListener('click', () => this.onScores());
     // The players either side of the player's score: the way in to everybody's scores too.
     this.board = el('button', { class: 'over-board', hidden: true, 'aria-label': 'See all the scores' });
     this.board.addEventListener('click', () => this.onScores());
@@ -159,7 +159,7 @@ export class Results {
     fresh.addEventListener('click', () => this.onNew());
     this.shareLabel = el('span', { text: SHARE_LABEL.result });
     const share = el('button', { class: 'btn' }, [icon('share'), this.shareLabel]);
-    share.addEventListener('click', () => this.onShare());
+    share.addEventListener('click', () => (this.commentFirst ? this.onComment() : this.onShare()));
     const home = el('button', { class: 'btn square', 'aria-label': 'Back to the title screen' }, [icon('home')]);
     home.addEventListener('click', () => this.onHome());
     this.comment = el('button', { class: 'btn', hidden: true }, [el('span', { text: 'Comment' })]);
@@ -169,7 +169,7 @@ export class Results {
 
     this.el = el('div', { class: 'view view-over' }, [
       el('div', { class: 'paper scoresheet' }, [
-        el('div', { class: 'over-head' }, [el('div', {}, [this.title, this.sub, this.place]), this.floorBox]),
+        el('div', { class: 'over-head' }, [el('div', {}, [this.title, this.sub]), this.floorBox]),
         this.board,
         this.list,
         this.tally,
@@ -185,11 +185,16 @@ export class Results {
   /**
    * Where the game is in a community: offer the result as a comment, and joining the
    * community if the player has not (`community` is its name, or null to leave it out).
+   * A result is put up as a comment by the share button itself, which then shares the post.
+   * (When that button is for posting the climb, the comment has a button of its own.)
    */
   setSocial(comment: boolean, community: string | null): void {
-    this.comment.hidden = !comment;
+    this.commentFirst = comment && this.shareKind === 'result';
+    if (this.commentFirst) this.shareLabel.textContent = 'Comment';
+    const own = comment && !this.commentFirst;
+    this.comment.hidden = !own;
     this.comment.disabled = false;
-    this.lowRow.classList.toggle('with-comment', comment);
+    this.lowRow.classList.toggle('with-comment', own);
     this.join.hidden = !community;
     this.join.disabled = false;
     if (community) this.join.textContent = `Join r/${community} for tomorrow's climb`;
@@ -197,6 +202,11 @@ export class Results {
 
   /** The comment went up: the button says so. */
   commented(): void {
+    if (this.commentFirst) {
+      this.commentFirst = false;
+      this.shareLabel.textContent = SHARE_LABEL[this.shareKind];
+      return;
+    }
     this.comment.disabled = true;
     this.comment.firstElementChild!.textContent = 'Commented';
   }
@@ -222,15 +232,6 @@ export class Results {
     this.sub.textContent = sub;
     this.comment.firstElementChild!.textContent = 'Comment';
     this.showBoard(s);
-    // Where the score that counts stands, and who is next up. (With the players either side
-    // on show, it is only said this way when there is nobody else.)
-    const st = s.others.length ? null : s.standing;
-    this.place.hidden = !st;
-    this.place.textContent = !st
-      ? ''
-      : st.next
-        ? `${placeText(st)} · ${st.behind} behind ${shortName(st.next.name, 16)}`
-        : `${placeText(st)} · top score`;
     this.setShare(s.share);
     this.floor.textContent = String(s.floor);
     this.floorBox.classList.toggle('record', s.isRecord);
@@ -270,15 +271,16 @@ export class Results {
    * line of its own, with the place it would have had.
    */
   private showBoard(s: RunSummary): void {
-    this.board.hidden = s.others.length === 0;
-    if (!s.others.length) return;
-    const rows = listScores(s.others, { floor: s.countedFloor });
+    const rows = listScores(s.others, { floor: s.countedFloor, avatar: myAvatar() });
     const me = rows.findIndex((r) => r.me);
     const from = Math.max(0, Math.min(me - 1, rows.length - 3));
     const lines: HTMLElement[] = rows.slice(from, from + 3).map((r) =>
-      el('span', { class: r.me ? 'row me' : 'row' }, [
-        el('span', { class: 'rank', text: `#${r.rank}` }),
-        el('span', { class: 'who', text: r.me ? 'You' : shortName(r.name, 18) + (s.standIns ? ' (bot)' : '') }),
+      el('span', { class: `row${r.me ? ' me' : ''}${r.rank <= 3 ? ` top top-${r.rank}` : ''}` }, [
+        el('span', { class: 'rank', text: r.rank <= 3 ? String(r.rank) : `#${r.rank}` }),
+        el('span', { class: 'who' }, [
+          ...(r.avatar ? [avatarImg(r.avatar, 18)] : []),
+          r.me ? 'You' : shortName(r.name, 18) + (s.standIns ? ' (bot)' : ''),
+        ]),
         el('span', { class: 'fl', text: String(r.floor) }),
       ]),
     );
@@ -293,12 +295,16 @@ export class Results {
         ]),
       );
     }
-    lines.push(el('span', { class: 'all', text: `All ${rows.length} scores ›` }));
+    if (rows.length > 1) lines.push(el('span', { class: 'all', text: `All ${rows.length} scores ›` }));
+    this.board.hidden = false;
+    this.board.disabled = rows.length < 2;
     this.board.replaceChildren(...lines);
   }
 
   /** What the middle button offers. */
   setShare(kind: ShareKind): void {
+    this.shareKind = kind;
+    this.commentFirst = false;
     this.shareLabel.textContent = SHARE_LABEL[kind];
   }
 

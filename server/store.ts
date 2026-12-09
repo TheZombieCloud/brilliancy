@@ -3,6 +3,9 @@
 //   profile:{user}          string  the player's Profile (game/services.ts) as JSON
 //   board:{seed}            zset    member = user, score = floor of their counted (first) run
 //   looks:{seed}            hash    user -> their king's look with that score (JSON)
+//   avatars:{seed}          hash    user -> their Reddit avatar's picture, as it was when they
+//                                   played it (only for players who have one)
+//   avatar:{user}           string  their avatar's picture, "" for none (kept a day)
 //   answered:{user}         hash    position id -> "1": only a player's first answer to a
 //                                   position goes into the counts
 //   crowd:{position}        hash    uci -> how many chose it, "*" -> how many answered
@@ -11,7 +14,7 @@
 //                                   all day (see Services.crowd)
 //   (the posts' own keys are listed in posts.ts)
 //   players                 hash    user -> "1": everybody who has a profile (for delete-my-data)
-import { redis } from '@devvit/web/server';
+import { reddit, redis } from '@devvit/web/server';
 import type { CrowdCounts } from '../src/shared/scoring.ts';
 import { readLook } from '../src/shared/look.ts';
 import type { Score } from '../src/shared/standing.ts';
@@ -35,6 +38,17 @@ export async function saveProfile(user: string, profile: unknown): Promise<void>
   await redis.hSet('players', { [user]: '1' });
 }
 
+/** The player's Reddit avatar's picture, or null if they have none. Asked of Reddit at most once a day. */
+export async function avatarOf(user: string): Promise<string | null> {
+  const key = `avatar:${user}`;
+  const kept = await redis.get(key);
+  if (kept !== undefined && kept !== null) return kept || null;
+  const url = (await reddit.getSnoovatarUrl(user).catch(() => undefined)) ?? '';
+  await redis.set(key, url);
+  await redis.expire(key, 86400);
+  return url || null;
+}
+
 /** A run ended. Only the player's first counted run on a seed goes on its board. */
 export async function recordRun(user: string, seed: string, floor: number, counted: boolean, look: unknown): Promise<boolean> {
   if (!counted) return false;
@@ -42,11 +56,17 @@ export async function recordRun(user: string, seed: string, floor: number, count
   if ((await redis.zScore(key, user)) !== undefined) return false;
   await redis.zAdd(key, { member: user, score: floor });
   await redis.hSet(`looks:${seed}`, { [user]: JSON.stringify(readLook(look)) });
+  const avatar = await avatarOf(user).catch(() => null);
+  if (avatar) await redis.hSet(`avatars:${seed}`, { [user]: avatar });
   return true;
 }
 
 export async function board(seed: string, except: string | null): Promise<Score[]> {
-  const [rows, looks] = await Promise.all([redis.zRange(`board:${seed}`, 0, 999, { by: 'rank', reverse: true }), redis.hGetAll(`looks:${seed}`)]);
+  const [rows, looks, avatars] = await Promise.all([
+    redis.zRange(`board:${seed}`, 0, 999, { by: 'rank', reverse: true }),
+    redis.hGetAll(`looks:${seed}`),
+    redis.hGetAll(`avatars:${seed}`),
+  ]);
   const scores: Score[] = [];
   for (const { member, score } of rows) {
     if (member === except) continue;
@@ -56,9 +76,16 @@ export async function board(seed: string, except: string | null): Promise<Score[
     } catch {
       look = undefined;
     }
-    scores.push({ name: member, floor: score, look });
+    scores.push({ name: member, floor: score, look, avatar: avatars[member] || undefined });
   }
   return scores;
+}
+
+/** The best few counted floors on a climb, best first. */
+export async function topOf(seed: string, n: number): Promise<{ name: string; floor: number; avatar?: string }[]> {
+  const rows = await redis.zRange(`board:${seed}`, 0, n - 1, { by: 'rank', reverse: true });
+  const pictures = rows.length ? await redis.hMGet(`avatars:${seed}`, rows.map((r) => r.member)) : [];
+  return rows.map(({ member, score }, i) => ({ name: member, floor: score, avatar: pictures[i] || undefined }));
 }
 
 export async function mine(seed: string, user: string | null): Promise<number | null> {
@@ -118,7 +145,8 @@ export async function forget(user: string): Promise<void> {
   for (const seed of Object.keys(profile?.firsts ?? {})) {
     await redis.zRem(`board:${seed}`, [user]);
     await redis.hDel(`looks:${seed}`, [user]);
+    await redis.hDel(`avatars:${seed}`, [user]);
   }
-  await redis.del(`profile:${user}`, `answered:${user}`);
+  await redis.del(`profile:${user}`, `answered:${user}`, `avatar:${user}`);
   await redis.hDel('players', [user]);
 }
