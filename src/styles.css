@@ -1294,7 +1294,6 @@ button {
   text-decoration: underline wavy rgba(243, 217, 138, 0.6);
   text-underline-offset: 4px;
 }
-
 /* Less wall: the notice gives up padding first, then the footnote, then the pictures. */
 .tight .view-menu {
   gap: 9px;

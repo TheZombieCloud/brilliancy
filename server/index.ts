@@ -7,10 +7,11 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { BoardResponse, CardResponse, ClimbPostData, CommentResponse, CrowdResponse, InitResponse, JoinResponse, PublishResponse, RunResponse } from '../src/reddit/api.ts';
 import { routeFor } from '../src/shared/run.ts';
+import { catchUp } from './backfill.ts';
 import { cardFirst } from './card.ts';
 import { climbOf, dailyPostNow, ensureDailyPost, postClimb, postUrl } from './posts.ts';
 import { journeyRoutes, trackEnd, trackMove } from './journey.ts';
-import { afterRun, commentResult, forgetSocial, hasJoined, join, streakOf } from './social.ts';
+import { afterRun, commentResult, forgetComment, forgetPost, forgetSocial, hasJoined, join, streakOf } from './social.ts';
 import { avatarOf, board, crowd, forget, loadProfile, mine, playersOn, recordMove, recordRun, saveProfile, topOf } from './store.ts';
 
 const api = new Hono();
@@ -156,12 +157,34 @@ internal.post('/menu/post-daily', async (c) => {
   }
 });
 
+internal.post('/menu/catch-up', async (c) => {
+  try {
+    return c.json<UiResponse>({ showToast: { text: await catchUp(), appearance: 'success' } });
+  } catch (error) {
+    console.error('catch-up failed', error);
+    return c.json<UiResponse>({ showToast: "Couldn't catch up" }, 400);
+  }
+});
+
 internal.post('/menu/delete-my-data', async (c) => {
   const name = await user();
   if (!name) return c.json<UiResponse>({ showToast: 'Log in first' }, 400);
   await forget(name);
   await forgetSocial(name);
   return c.json<UiResponse>({ showToast: { text: 'Your scores and progress here are deleted.', appearance: 'success' } });
+});
+
+// Reddit asks that what an app keeps about a post or comment goes when it is deleted.
+internal.post('/triggers/on-post-delete', async (c) => {
+  const event = await c.req.json<{ postId?: string }>().catch(() => null);
+  if (event?.postId) await forgetPost(event.postId);
+  return c.json<TriggerResponse>({ status: 'success' });
+});
+
+internal.post('/triggers/on-comment-delete', async (c) => {
+  const event = await c.req.json<{ postId?: string; commentId?: string }>().catch(() => null);
+  if (event?.postId && event.commentId) await forgetComment(event.postId, event.commentId);
+  return c.json<TriggerResponse>({ status: 'success' });
 });
 
 internal.post('/triggers/on-app-install', async (c) => {

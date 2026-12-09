@@ -35,7 +35,7 @@ A best move few people find gets extra: +2 at 1 in 4, +4 at 1 in 8, +6 at 1 in 1
 
 The game only changes a flair it set itself. A flair you picked, or a moderator gave you, stays.
 
-Each morning's post also gets a stickied comment from the app naming yesterday's top three.
+Each post has one pinned comment from the app, and results posted from the game go under it as replies. On the daily post it also names yesterday's top three.
 
 You can dress your king (colour, cape, crown, and a flourish when you pass someone), and players below you see him up ahead. You can also start a climb of your own and post it from your account (up to 5 a day).
 
@@ -46,6 +46,7 @@ When the app is installed it posts today's climb, and after that it posts a new 
 These are the menu items (in the subreddit menu):
 
 - **Brilliancy: post today's climb** posts the daily climb by hand if it is ever missing (moderators only)
+- **Brilliancy: catch up** brings older posts, avatars, flairs and yesterday's top three up to date after an update (moderators only)
 - **Brilliancy: delete my data** deletes everything the app keeps about the player who picks it, and takes off the flair the game gave them
 
 Each daily post gets the community's "Daily" post flair, which the app makes the first time.
@@ -53,13 +54,13 @@ Each daily post gets the community's "Daily" post flair, which the app makes the
 ## What the app does as the player
 
 - It posts a climb the player started as a new post from the player's account, only when they press "Post it" after the run (up to 5 a day)
-- It posts the player's result as a comment on the post from their account, only when they press "Comment" after a run (that button then becomes "Share")
+- It posts the player's result from their account as a reply to the post's pinned comment, only when they press "Comment" after a run (that button then becomes "Share")
 - It joins the community for the player, only when they press the "Join" line after a run
 - It sets the player's user flair in the community (see above)
 
 ## Data
 
-The app stores each player's progress, their first score on each climb (with the link to their Reddit avatar picture, shown beside it), their best floor, their daily streak and which positions they have answered, under their username. Any player can remove all of it with **Brilliancy: delete my data** in the subreddit menu. The counts of which moves were played have no names in them, so those stay.
+The app stores each player's progress, their first score on each climb (with the link to their Reddit avatar picture, shown beside it), their best floor, their daily streak and which positions they have answered, under their username. Any player can remove all of it with **Brilliancy: delete my data** in the subreddit menu. When a post or comment is deleted, what the app kept about it is deleted too. The counts of which moves were played have no names in them, so those stay.
 
 ## Credits
 

@@ -12,13 +12,15 @@
 //   podium:{user}   string  their place in the top three of yesterday's daily climb
 //                           ({ rank, number } as JSON), worn in their flair for a day
 //   podium:last     string  who those three are (JSON list), so the tag comes off again
+//   crowned:{day}   string  set once that day's top three of the day before were named
+//   thread:{postId} string  id of the app's pinned comment on a post: results go under it
 //   wins:{user}     string  daily climbs they finished first on
 //   gems:{user}     string  brilliant moves on their counted runs
 import { context, reddit, redis } from '@devvit/web/server';
 import { playerFlair } from '../src/shared/flair.ts';
 import type { FlairStats, Podium } from '../src/shared/flair.ts';
 import { dailySeed } from '../src/shared/run.ts';
-import { board } from './store.ts';
+import { board, today as todayKey } from './store.ts';
 
 const DAY = 86400000;
 
@@ -75,7 +77,7 @@ async function statsOf(user: string): Promise<FlairStats> {
 }
 
 /** Sets the player's flair again from what is kept for them. */
-async function refreshFlair(user: string): Promise<void> {
+export async function refreshFlair(user: string): Promise<void> {
   await setFlair(user, await statsOf(user));
 }
 
@@ -85,6 +87,12 @@ async function refreshFlair(user: string): Promise<void> {
  * their names, stickied, so they are the first thing anyone reading the post sees.
  */
 export async function crownYesterday(postId: string): Promise<void> {
+  // (Once a day, whoever asks: the scheduler's post, or the moderators' catch-up.)
+  const once = `crowned:${dailySeed().date}`;
+  const claim = `${Date.now()}:${Math.random()}`;
+  await redis.set(once, claim, { nx: true });
+  if ((await redis.get(once)) !== claim) return;
+  await redis.expire(once, 3 * 86400);
   const { seed, number } = dailySeed(new Date(Date.now() - DAY));
   const top = (await board(seed, null)).slice(0, 3);
   let before: string[] = [];
@@ -94,7 +102,6 @@ export async function crownYesterday(postId: string): Promise<void> {
     before = [];
   }
   if (before.length) await redis.del(...before.map((u) => `podium:${u}`));
-  // (Once a day: the post is only made once, so a win is only counted once.)
   if (top[0]) await redis.incrBy(`wins:${top[0].name}`, 1);
   for (const [i, s] of top.entries()) {
     const key = `podium:${s.name}`;
@@ -104,9 +111,67 @@ export async function crownYesterday(postId: string): Promise<void> {
   await redis.set('podium:last', JSON.stringify(top.map((s) => s.name)));
   for (const user of new Set([...before, ...top.map((s) => s.name)])) await refreshFlair(user);
   if (!top.length) return;
-  const lines = top.map((s, i) => `${i + 1}. u/${s.name}, floor ${s.floor}`);
-  const comment = await reddit.submitComment({ id: postId as `t3_${string}`, text: [`Top of No. ${number} yesterday:`, '', ...lines].join('\n') });
-  await comment.distinguish(true).catch((error: unknown) => console.warn('sticky failed', error));
+  // (Names without "u/": a mention would send each of them a notification every day.)
+  const lines = top.map((s, i) => `${i + 1}. ${s.name}, floor ${s.floor}`);
+  await resultsThread(postId, [`Top of No. ${number} yesterday:`, '', ...lines, '', THREAD].join('\n'));
+}
+
+/** What the pinned comment says, under anything else it has to say. */
+const THREAD = 'Results from the game go under this comment.';
+
+type CommentId = `t1_${string}`;
+
+/**
+ * The app's pinned comment on a post, that players' results go under as replies (Reddit
+ * asks games to put plain score comments under a pinned comment, not loose on the post).
+ * Made the first time it is needed. With `text`, it says that.
+ */
+async function resultsThread(postId: string, text?: string): Promise<CommentId> {
+  const key = `thread:${postId}`;
+  let id = await redis.get(key);
+  if (id?.startsWith('t1_')) {
+    if (text) {
+      await reddit
+        .getCommentById(id as CommentId)
+        .then((comment) => comment.edit({ text }))
+        .catch((error: unknown) => console.warn('thread edit failed', error));
+    }
+    return id as CommentId;
+  }
+  // (Two players at once: only one makes it, and the other waits for it.)
+  const claim = `pending:${Date.now()}:${Math.random()}`;
+  await redis.set(key, claim, { nx: true });
+  if ((await redis.get(key)) !== claim) {
+    for (let i = 0; i < 20; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      id = await redis.get(key);
+      if (id?.startsWith('t1_')) return id as CommentId;
+    }
+    throw new Error('no results thread');
+  }
+  try {
+    const comment = await reddit.submitComment({ id: postId as `t3_${string}`, text: text ?? THREAD });
+    await comment.distinguish(true).catch((error: unknown) => console.warn('sticky failed', error));
+    await redis.set(key, comment.id);
+    return comment.id;
+  } catch (error) {
+    await redis.del(key);
+    throw error;
+  }
+}
+
+/** A post was deleted: what was kept about it goes too. */
+export async function forgetPost(postId: string): Promise<void> {
+  await redis.del(`post:${postId}`, `thread:${postId}`);
+  // If it was today's daily post, the check every 15 minutes must not put it straight back
+  // up (a moderator took it down). The moderators' menu can still post it again.
+  const today = `posted:${todayKey()}`;
+  if ((await redis.get(today)) === postId) await redis.set(today, 'deleted');
+}
+
+/** A comment was deleted: if it was the pinned one, the next result makes a new one. */
+export async function forgetComment(postId: string, commentId: string): Promise<void> {
+  if ((await redis.get(`thread:${postId}`)) === commentId) await redis.del(`thread:${postId}`);
 }
 
 /** The player's flair in the community: the piece their best floor has earned them, and their streak. */
@@ -158,9 +223,9 @@ export async function join(user: string): Promise<boolean> {
   return true;
 }
 
-/** The player's result as a comment on the post, from their own account. Resolves with the comment's address. */
+/** The player's result as a reply to the post's pinned comment, from their own account. Resolves with the comment's address. */
 export async function commentResult(postId: string, text: string): Promise<string | null> {
-  const comment = await reddit.submitComment({ id: postId as `t3_${string}`, text, runAs: 'USER' });
+  const comment = await reddit.submitComment({ id: await resultsThread(postId), text, runAs: 'USER' });
   return comment?.permalink ? `https://www.reddit.com${comment.permalink}` : null;
 }
 

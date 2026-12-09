@@ -43,6 +43,13 @@
         "endpoint": "/internal/menu/post-daily"
       },
       {
+        "label": "Brilliancy: catch up",
+        "description": "Updates older posts, avatars, flairs and yesterday's top three now",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/catch-up"
+      },
+      {
         "label": "Brilliancy: delete my data",
         "description": "Removes your scores and progress in this community",
         "location": "subreddit",
@@ -63,7 +70,9 @@
     }
   },
   "triggers": {
-    "onAppInstall": "/internal/triggers/on-app-install"
+    "onAppInstall": "/internal/triggers/on-app-install",
+    "onPostDelete": "/internal/triggers/on-post-delete",
+    "onCommentDelete": "/internal/triggers/on-comment-delete"
   },
   "scripts": {
     "build": "npm run build:reddit"
