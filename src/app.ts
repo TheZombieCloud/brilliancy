@@ -232,17 +232,30 @@ export class App {
     this.kingSheet.onChange = (look) => this.setLook(look);
     this.kingSheet.onClose = () => this.showKing(false);
     this.menu.onScores = () => this.showScores(true, this.home);
-    this.results.onScores = () => this.showScores(true, this.route);
+    this.results.onScores = () => {
+      this.services.social?.interact('scores');
+      this.showScores(true, this.route);
+    };
     this.scoresSheet.onClose = () => this.showScores(false);
     this.hud.onMute = () => this.toggleMute();
     // The same climb again: the same positions, as practice.
-    this.results.onAgain = () => this.start(this.route);
+    this.results.onAgain = () => {
+      this.services.social?.interact('practice');
+      this.start(this.route);
+    };
+    this.results.onNew = () => {
+      this.services.social?.interact('new_climb');
+      this.start(newRoute());
+    };
+    this.results.onComment = () => void this.comment();
+    this.results.onJoin = () => void this.join();
     this.results.onHome = () => this.toMenu();
     this.results.onShare = () => void this.share();
     this.results.onCopyMoves = () => void this.copyMoves();
     const log = this.services.log;
     if (log) log.onChange = (state) => this.results.setKept(state);
     this.results.onReview = (index) => {
+      this.services.social?.interact('review', `move_${index + 1}`);
       this.sound.click();
       this.review.open(this.history, index);
     };
@@ -454,6 +467,7 @@ export class App {
     this.log = [];
     this.began = new Date().toISOString();
     this.services.log?.begin();
+    this.services.social?.runStarted();
     this.summary = null;
     this.timers = [];
     this.step = 0;
@@ -635,6 +649,7 @@ export class App {
       counted: this.counted,
       countedFloor,
       standing: others.length ? standing(others, countedFloor) : null,
+      others,
       standIns: this.services.standIns,
       // A climb of the player's own that nobody else has yet can be put up for them,
       // where there is somewhere to put it.
@@ -649,6 +664,12 @@ export class App {
     };
     this.services.saveProfile(this.profile);
     this.services.recordRun({ seed, floor, grades, counted: this.counted, look: this.profile.look });
+    // The daily streak, once the server has counted this run.
+    const summary = this.summary;
+    if (this.route.kind === 'daily')
+      void this.services.social?.lastRun().then((after) => {
+        if (after && this.summary === summary) this.results.setStreak(after.streak);
+      });
     if (this.log.length) this.services.log?.save(this.runLog(true));
   }
 
@@ -656,6 +677,8 @@ export class App {
     if (!this.summary) return;
     this.phase = 'over';
     this.results.show(this.summary);
+    const social = this.services.social;
+    this.results.setSocial(!!social && this.services.posting === 'post', social && !social.joined ? social.community : null);
     // (Only where runs are kept, and only if there is a move to keep.)
     this.results.setKept(this.services.log && this.log.length ? this.services.log.state : null);
     this.setView('over');
@@ -741,10 +764,21 @@ export class App {
     const summary = this.summary;
     if (!summary) return;
     if (summary.share === 'result') {
-      const copied = await this.copy(shareText(summary));
-      this.toast(copied ? 'Copied, you can paste it anywhere.' : "Couldn't copy it, sorry.");
+      this.services.social?.interact('share');
+      const text = shareText(summary);
+      const social = this.services.social;
+      if (social) {
+        if (!(await social.share(text))) this.toast("Couldn't share it, sorry.");
+      } else if (navigator.share) {
+        await navigator.share({ text }).catch(() => {});
+      } else {
+        // (No way to share here, as on most desktop browsers: it goes on the clipboard.)
+        const copied = await this.copy(text);
+        this.toast(copied ? 'Copied, you can paste it anywhere.' : "Couldn't share it, sorry.");
+      }
       return;
     }
+    this.services.social?.interact('post');
 
     const where = await this.services.publish(summary.route.seed).catch(() => null);
     if (this.summary !== summary) return;
@@ -758,6 +792,33 @@ export class App {
       summary.share = 'result';
       this.results.setShare('result');
       this.toast('Posted, so anyone who plays it gets the same positions as you.');
+    }
+  }
+
+  /** The result as a comment on the post, from the player's account. */
+  private async comment(): Promise<void> {
+    const summary = this.summary;
+    const social = this.services.social;
+    if (!summary || !social) return;
+    social.interact('comment');
+    // (Reddit's comments want two spaces at the end of a line to keep it.)
+    const ok = await social.comment(shareText(summary).split('\n').join('  \n'));
+    if (this.summary !== summary) return;
+    if (ok) this.results.commented();
+    this.toast(ok ? 'Posted as a comment on the post.' : "Couldn't post the comment, sorry.");
+  }
+
+  /** Join the community the game is in. */
+  private async join(): Promise<void> {
+    const social = this.services.social;
+    if (!social) return;
+    social.interact('join');
+    const ok = await social.join();
+    if (ok) {
+      social.joined = true;
+      this.results.joined();
+    } else {
+      this.toast("Couldn't join from here, sorry.");
     }
   }
 

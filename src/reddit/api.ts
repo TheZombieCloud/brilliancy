@@ -13,6 +13,26 @@ export interface InitResponse {
   profile: unknown;
   /** The climb the post is for, or null if the post is not one of the game's. */
   climb: ClimbPostData | null;
+  /** Days in a row the player has played the daily climb (0 if the run of days is broken). */
+  streak: number;
+  /** They joined the community from the game. */
+  joined: boolean;
+}
+
+/** POST /api/run answers with the streak and, after the run that counts, the best floor. */
+export interface RunResponse {
+  streak: number;
+  best: number | null;
+}
+
+/** POST /api/comment { text } : the result as a comment on the post, from the player. */
+export interface CommentResponse {
+  url: string | null;
+}
+
+/** POST /api/join : the player joins the community. False if Reddit would not let the app. */
+export interface JoinResponse {
+  joined: boolean;
 }
 
 /** GET /api/board?seed= : everybody's counted score on a climb but the player's own. */
@@ -33,6 +53,8 @@ export interface MoveRequest {
   seed: string;
   position: number;
   uci: string;
+  /** How many moves into the run this is (for the run's journey). */
+  n: number;
 }
 
 /** POST /api/run */

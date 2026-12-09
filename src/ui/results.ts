@@ -7,7 +7,8 @@ import type { BandId, GradeId } from '../shared/config.ts';
 import type { Position } from '../shared/positions.ts';
 import type { Route } from '../shared/run.ts';
 import type { MoveEval, Verdict } from '../shared/scoring.ts';
-import type { Standing } from '../shared/standing.ts';
+import { listScores, standing } from '../shared/standing.ts';
+import type { Score, Standing } from '../shared/standing.ts';
 import { BATTLEMENT_SVG, el, icon, ICONS, PEN_CIRCLE } from './dom.ts';
 import { annotation, gaveUp, GRADES, oneIn, qualityName, signed, verdictLines, verdictTitle } from './grades.ts';
 import { placeText, routeName, shortName } from './names.ts';
@@ -32,6 +33,8 @@ export interface RunSummary {
   countedFloor: number;
   /** Where that counted score stands among the other players, when there are any. */
   standing: Standing | null;
+  /** The other players' counted scores on this climb. */
+  others: Score[];
   /** Those other players are bots (the demo): the place is shown, but not passed on as a result. */
   standIns: boolean;
   /** What the middle button does: copies the result, or puts the climb up for others. */
@@ -42,7 +45,7 @@ export interface RunSummary {
 /** "result": copy the result as text. "post" / "link": put the climb up (see Services.posting). */
 export type ShareKind = 'result' | 'post' | 'link';
 
-const SHARE_LABEL: Record<ShareKind, string> = { result: 'Copy result', post: 'Post it', link: 'Copy link' };
+const SHARE_LABEL: Record<ShareKind, string> = { result: 'Share', post: 'Post it', link: 'Copy link' };
 
 /** Under the scoresheet, where runs are kept: how this one's record stands. */
 const KEPT: Record<KeepState, string> = {
@@ -99,16 +102,27 @@ export function shareText(s: RunSummary): string {
 export class Results {
   readonly el: HTMLElement;
   onAgain: () => void = () => {};
+  /** Start a climb of new positions, as the title screen's "New climb" does. */
+  onNew: () => void = () => {};
   onHome: () => void = () => {};
   onShare: () => void = () => {};
   onReview: (index: number) => void = () => {};
   onCopyMoves: () => void = () => {};
   /** See everybody's scores on the climb that was played. */
   onScores: () => void = () => {};
+  /** Post the result as a comment (where the game is in a community). */
+  onComment: () => void = () => {};
+  /** Join the community. */
+  onJoin: () => void = () => {};
 
   private title: HTMLElement;
   private sub: HTMLElement;
   private place: HTMLButtonElement;
+  private board: HTMLButtonElement;
+  private baseSub = '';
+  private comment: HTMLButtonElement;
+  private lowRow: HTMLElement;
+  private join: HTMLButtonElement;
   private floor: HTMLElement;
   private floorBox: HTMLElement;
   private list: HTMLElement;
@@ -123,6 +137,9 @@ export class Results {
     // (The place is also the way in to everybody's scores.)
     this.place = el('button', { class: 'text-link over-place', hidden: true });
     this.place.addEventListener('click', () => this.onScores());
+    // The players either side of the player's score: the way in to everybody's scores too.
+    this.board = el('button', { class: 'over-board', hidden: true, 'aria-label': 'See all the scores' });
+    this.board.addEventListener('click', () => this.onScores());
     this.floor = el('b');
     this.floorBox = el('div', { class: 'over-floor' }, [
       el('small', { text: 'floor' }),
@@ -138,21 +155,61 @@ export class Results {
     // (The same climb again is practice: its one try that counts has been had.)
     const again = el('button', { class: 'btn gold' }, [el('span', { text: 'Practice' })]);
     again.addEventListener('click', () => this.onAgain());
+    const fresh = el('button', { class: 'btn' }, [el('span', { text: 'New climb' }), el('small', { text: 'random positions' })]);
+    fresh.addEventListener('click', () => this.onNew());
     this.shareLabel = el('span', { text: SHARE_LABEL.result });
     const share = el('button', { class: 'btn' }, [icon('share'), this.shareLabel]);
     share.addEventListener('click', () => this.onShare());
     const home = el('button', { class: 'btn square', 'aria-label': 'Back to the title screen' }, [icon('home')]);
     home.addEventListener('click', () => this.onHome());
+    this.comment = el('button', { class: 'btn', hidden: true }, [el('span', { text: 'Comment' })]);
+    this.comment.addEventListener('click', () => this.onComment());
+    this.join = el('button', { class: 'text-link over-join', hidden: true });
+    this.join.addEventListener('click', () => this.onJoin());
 
     this.el = el('div', { class: 'view view-over' }, [
       el('div', { class: 'paper scoresheet' }, [
         el('div', { class: 'over-head' }, [el('div', {}, [this.title, this.sub, this.place]), this.floorBox]),
+        this.board,
         this.list,
         this.tally,
         this.kept,
+        this.join,
       ]),
-      el('div', { class: 'btn-row three' }, [again, share, home]),
+      // The two ways to play on, big, and under them sharing and the way home.
+      el('div', { class: 'btn-row' }, [again, fresh]),
+      (this.lowRow = el('div', { class: 'btn-row low' }, [share, this.comment, home])),
     ]);
+  }
+
+  /**
+   * Where the game is in a community: offer the result as a comment, and joining the
+   * community if the player has not (`community` is its name, or null to leave it out).
+   */
+  setSocial(comment: boolean, community: string | null): void {
+    this.comment.hidden = !comment;
+    this.comment.disabled = false;
+    this.lowRow.classList.toggle('with-comment', comment);
+    this.join.hidden = !community;
+    this.join.disabled = false;
+    if (community) this.join.textContent = `Join r/${community} for tomorrow's climb`;
+  }
+
+  /** The comment went up: the button says so. */
+  commented(): void {
+    this.comment.disabled = true;
+    this.comment.firstElementChild!.textContent = 'Commented';
+  }
+
+  /** The player joined. */
+  joined(): void {
+    this.join.disabled = true;
+    this.join.textContent = "Joined. See you tomorrow.";
+  }
+
+  /** Days in a row on the daily climb, beside the climb's name. */
+  setStreak(days: number): void {
+    this.sub.textContent = days > 1 ? `${this.baseSub} · ${days}-day streak` : this.baseSub;
   }
 
   show(s: RunSummary): void {
@@ -161,9 +218,13 @@ export class Results {
     let sub = routeName(s.route);
     if (!s.counted) sub += ` · practice, your score stays ${s.countedFloor}`;
     else sub += s.isRecord ? ' · counted, your new best' : ' · counted';
+    this.baseSub = sub;
     this.sub.textContent = sub;
-    // Where the score that counts stands, and who is next up.
-    const st = s.standing;
+    this.comment.firstElementChild!.textContent = 'Comment';
+    this.showBoard(s);
+    // Where the score that counts stands, and who is next up. (With the players either side
+    // on show, it is only said this way when there is nobody else.)
+    const st = s.others.length ? null : s.standing;
     this.place.hidden = !st;
     this.place.textContent = !st
       ? ''
@@ -201,6 +262,39 @@ export class Results {
       return `${n} ${COUNT_NAME[g][n === 1 ? 0 : 1]}`;
     });
     this.tally.textContent = parts.length ? `${parts.join(', ')}. Tap a move to see what was there.` : 'You did not get a move in.';
+  }
+
+  /**
+   * The player's counted score among the others: the one above, theirs, and the one below
+   * (the top three if they are first). A practice run never goes in the list. It gets a
+   * line of its own, with the place it would have had.
+   */
+  private showBoard(s: RunSummary): void {
+    this.board.hidden = s.others.length === 0;
+    if (!s.others.length) return;
+    const rows = listScores(s.others, { floor: s.countedFloor });
+    const me = rows.findIndex((r) => r.me);
+    const from = Math.max(0, Math.min(me - 1, rows.length - 3));
+    const lines: HTMLElement[] = rows.slice(from, from + 3).map((r) =>
+      el('span', { class: r.me ? 'row me' : 'row' }, [
+        el('span', { class: 'rank', text: `#${r.rank}` }),
+        el('span', { class: 'who', text: r.me ? 'You' : shortName(r.name, 18) + (s.standIns ? ' (bot)' : '') }),
+        el('span', { class: 'fl', text: String(r.floor) }),
+      ]),
+    );
+    if (!s.counted) {
+      const better = s.floor > s.countedFloor;
+      const would = better ? `, would be #${standing(s.others, s.floor).rank}` : '';
+      lines.push(
+        el('span', { class: 'row practice' }, [
+          el('span', { class: 'rank', text: '' }),
+          el('span', { class: 'who', text: `This run, practice${would}` }),
+          el('span', { class: 'fl', text: String(s.floor) }),
+        ]),
+      );
+    }
+    lines.push(el('span', { class: 'all', text: `All ${rows.length} scores ›` }));
+    this.board.replaceChildren(...lines);
   }
 
   /** What the middle button offers. */

@@ -8,6 +8,7 @@
 import { context, reddit, redis } from '@devvit/web/server';
 import type { ClimbPostData } from '../src/reddit/api.ts';
 import { dailySeed } from '../src/shared/run.ts';
+import { flairDaily } from './social.ts';
 import { mine, playersOn, today } from './store.ts';
 
 /** Climbs one player may post in a day. */
@@ -51,6 +52,7 @@ async function makeDailyPost(key: string): Promise<string> {
   });
   await redis.set(`post:${post.id}`, JSON.stringify(data));
   await redis.set(key, post.id);
+  await flairDaily(post.id);
   return post.id;
 }
 

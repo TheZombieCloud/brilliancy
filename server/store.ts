@@ -36,12 +36,13 @@ export async function saveProfile(user: string, profile: unknown): Promise<void>
 }
 
 /** A run ended. Only the player's first counted run on a seed goes on its board. */
-export async function recordRun(user: string, seed: string, floor: number, counted: boolean, look: unknown): Promise<void> {
-  if (!counted) return;
+export async function recordRun(user: string, seed: string, floor: number, counted: boolean, look: unknown): Promise<boolean> {
+  if (!counted) return false;
   const key = `board:${seed}`;
-  if ((await redis.zScore(key, user)) !== undefined) return;
+  if ((await redis.zScore(key, user)) !== undefined) return false;
   await redis.zAdd(key, { member: user, score: floor });
   await redis.hSet(`looks:${seed}`, { [user]: JSON.stringify(readLook(look)) });
+  return true;
 }
 
 export async function board(seed: string, except: string | null): Promise<Score[]> {

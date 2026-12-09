@@ -5,10 +5,12 @@ import { context, createServer, getServerPort, reddit } from '@devvit/web/server
 import type { TriggerResponse, UiResponse } from '@devvit/web/shared';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import type { BoardResponse, CardResponse, ClimbPostData, CrowdResponse, FirstPosition, InitResponse, PublishResponse } from '../src/reddit/api.ts';
+import type { BoardResponse, CardResponse, ClimbPostData, CommentResponse, CrowdResponse, FirstPosition, InitResponse, JoinResponse, PublishResponse, RunResponse } from '../src/reddit/api.ts';
 import { routeFor } from '../src/shared/run.ts';
 import { firstOf, firstPosition } from './first.ts';
 import { climbOf, dailyPostNow, ensureDailyPost, postClimb, postUrl } from './posts.ts';
+import { journeyRoutes, trackEnd, trackMove } from './journey.ts';
+import { afterRun, commentResult, forgetSocial, hasJoined, join, streakOf } from './social.ts';
 import { board, crowd, forget, loadProfile, mine, playersOn, recordMove, recordRun, saveProfile, today } from './store.ts';
 
 const api = new Hono();
@@ -35,8 +37,13 @@ const currentClimb = async (): Promise<ClimbPostData | null> => {
 
 api.get('/init', async (c) => {
   const name = await user();
-  const [profile, climb] = await Promise.all([name ? loadProfile(name) : null, currentClimb()]);
-  return c.json<InitResponse>({ user: name, profile, climb });
+  const [profile, climb, streak, joined] = await Promise.all([
+    name ? loadProfile(name) : null,
+    currentClimb(),
+    name ? streakOf(name) : 0,
+    name ? hasJoined(name) : false,
+  ]);
+  return c.json<InitResponse>({ user: name, profile, climb, streak, joined });
 });
 
 api.post('/profile', async (c) => {
@@ -64,6 +71,7 @@ api.post('/move', async (c) => {
   const b = await body(c);
   if (!name || !Number.isInteger(b.position) || typeof b.uci !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(b.uci)) return bad(c);
   await recordMove(name, b.position as number, b.uci);
+  if (Number.isInteger(b.n)) await trackMove(c, b.n as number, b.uci);
   return c.json({ status: 'ok' });
 });
 
@@ -73,8 +81,36 @@ api.post('/run', async (c) => {
   const seed = seedOf(b.seed);
   const floor = b.floor;
   if (!name || !seed || typeof floor !== 'number' || !Number.isInteger(floor) || floor < 0 || floor > 100_000) return bad(c);
-  await recordRun(name, seed, floor, b.counted === true, b.look);
-  return c.json({ status: 'ok' });
+  const counted = b.counted === true;
+  const kept = await recordRun(name, seed, floor, counted, b.look);
+  await trackEnd(c, floor, counted);
+  // (Only the run that counts moves the streak, the best floor and the flair.)
+  const after = kept ? await afterRun(name, seed, floor) : { streak: await streakOf(name), best: null };
+  return c.json<RunResponse>(after);
+});
+
+api.post('/comment', async (c) => {
+  const name = await user();
+  const { text } = await body(c);
+  if (!name) return c.json({ status: 'error' }, 401);
+  if (typeof text !== 'string' || !text.trim() || text.length > 1000 || !context.postId) return bad(c);
+  try {
+    return c.json<CommentResponse>({ url: await commentResult(context.postId, text.trim()) });
+  } catch (error) {
+    console.warn('comment failed', error);
+    return bad(c);
+  }
+});
+
+api.post('/join', async (c) => {
+  const name = await user();
+  if (!name) return c.json({ status: 'error' }, 401);
+  try {
+    return c.json<JoinResponse>({ joined: await join(name) });
+  } catch (error) {
+    console.warn('join failed', error);
+    return bad(c);
+  }
 });
 
 api.post('/publish', async (c) => {
@@ -143,6 +179,7 @@ internal.post('/menu/delete-my-data', async (c) => {
   const name = await user();
   if (!name) return c.json<UiResponse>({ showToast: 'Log in first' }, 400);
   await forget(name);
+  await forgetSocial(name);
   return c.json<UiResponse>({ showToast: { text: 'Your scores and progress here are deleted.', appearance: 'success' } });
 });
 
@@ -169,6 +206,7 @@ internal.post('/scheduler/daily-post', async (c) => {
 });
 
 const app = new Hono();
+api.route('/telemetry', journeyRoutes);
 app.route('/api', api);
 app.route('/internal', internal);
 

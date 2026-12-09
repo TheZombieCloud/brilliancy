@@ -1,13 +1,17 @@
 // The game's Services (game/services.ts) on Reddit: the same game, with its server behind it.
 // The player's progress, everybody's scores, the counts of what players chose, and posting
 // a climb all go through /api (server/). The bank of positions stays in the page.
-import { context } from '@devvit/web/client';
+import { telemetry } from '@devvit/analytics/client/reddit';
+import { context, showShareSheet } from '@devvit/web/client';
 import type { Profile, RunReport, Services } from '../game/services.ts';
 import { localServices, mergedFirsts, PROFILE_KEY } from '../game/services.ts';
 import { createSequence } from '../shared/run.ts';
 import type { CrowdCounts } from '../shared/scoring.ts';
-import type { BoardResponse, ClimbPostData, CrowdResponse, InitResponse, PublishResponse } from './api.ts';
-import { call } from './call.ts';
+import type { BoardResponse, ClimbPostData, CommentResponse, CrowdResponse, InitResponse, JoinResponse, PublishResponse, RunResponse } from './api.ts';
+import { call, journey } from './call.ts';
+
+// (The feed card loads call.ts but not this file, so it never loads the analytics.)
+journey.id = () => telemetry.getActiveJourneyId() ?? undefined;
 
 /** How many positions of a climb have their counts fetched ahead (a long run is about 25). */
 const AHEAD = 40;
@@ -70,6 +74,10 @@ export async function redditServices(): Promise<Services> {
   const loggedIn = !!init?.user;
   const crowd = new Map<number, CrowdCounts>();
   const asked = new Set<string>();
+  /** Moves made in the run under way, and what the server said about the last run reported. */
+  let moves = 0;
+  let lastRun: Promise<RunResponse | null> = Promise.resolve(null);
+  const quietly = (p: Promise<unknown>) => void p.catch(() => undefined);
 
   const services: Services = {
     positions: local.positions,
@@ -80,10 +88,13 @@ export async function redditServices(): Promise<Services> {
     },
     crowd: (id) => crowd.get(id) ?? null,
     recordMove: (position, uci) => {
-      if (loggedIn) send('move', { seed: current, position, uci });
+      moves++;
+      if (loggedIn) send('move', { seed: current, position, uci, n: moves });
     },
     recordRun: (report: RunReport) => {
-      if (loggedIn) send('run', report);
+      lastRun = loggedIn ? call<RunResponse>('run', report).catch(() => null) : Promise.resolve(null);
+      // (The server ends the run's journey: the next run starts a new one.)
+      lastRun.finally(() => telemetry.clearJourneyId());
     },
     entry: () => init?.climb ?? postClimb(),
     async board(seed: string) {
@@ -98,6 +109,44 @@ export async function redditServices(): Promise<Services> {
     posting: loggedIn ? 'post' : 'none',
     standIns: false,
     log: null,
+    social: {
+      streak: init?.streak ?? 0,
+      community: (() => {
+        try {
+          return context.subredditName ?? 'Brilliancy';
+        } catch {
+          return 'Brilliancy';
+        }
+      })(),
+      joined: init?.joined ?? false,
+      async share(text: string) {
+        try {
+          await showShareSheet({ title: 'Brilliancy', text });
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      async comment(text: string) {
+        if (!loggedIn) return false;
+        return call<CommentResponse>('comment', { text })
+          .then(() => true)
+          .catch(() => false);
+      },
+      async join() {
+        if (!loggedIn) return false;
+        const { joined } = await call<JoinResponse>('join', {}).catch(() => ({ joined: false }));
+        return joined;
+      },
+      runStarted() {
+        moves = 0;
+        quietly(telemetry.startJourney());
+      },
+      lastRun: () => lastRun.then((r) => (r ? { streak: r.streak } : null)),
+      interact(action: string, details?: string) {
+        quietly(telemetry.interaction(details ? { action, actionDetails: details } : { action }));
+      },
+    },
   };
 
   // The counts for the positions a climb deals, fetched once per climb before they are needed.

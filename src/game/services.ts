@@ -105,6 +105,30 @@ export interface Services {
    * game/runlog.ts), or null where this build keeps none.
    */
   readonly log: RunKeeper | null;
+  /** Where the game lives inside a community (Reddit): its ties back into it. */
+  readonly social?: Social;
+}
+
+/** What a community host adds around the game: streaks, sharing, comments, joining, and analytics. */
+export interface Social {
+  /** Days in a row the player has played the daily climb, as of the page opening. */
+  readonly streak: number;
+  /** The name of the community, e.g. "Brilliancy". */
+  readonly community: string;
+  /** They have joined the community from the game. */
+  joined: boolean;
+  /** Share the result with the host's own share sheet. Resolves false if it could not. */
+  share(text: string): Promise<boolean>;
+  /** Post the result as a comment on the post, from the player. Resolves false if it could not. */
+  comment(text: string): Promise<boolean>;
+  /** Join the community. Resolves false if it could not. */
+  join(): Promise<boolean>;
+  /** A run is starting. */
+  runStarted(): void;
+  /** What the server made of the last run reported: the streak as it stands. Null if it is not known. */
+  lastRun(): Promise<{ streak: number } | null>;
+  /** Something the player chose to do, for the analytics (Devvit Journeys). Never waited on. */
+  interact(action: string, details?: string): void;
 }
 
 export const PROFILE_KEY = 'brilliancy.profile.v1';

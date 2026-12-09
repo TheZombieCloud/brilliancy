@@ -365,6 +365,15 @@ The Reddit app is built. `npm run build:reddit` makes `dist-reddit/`, which
   one the player has played, `?fail` no answer, `?at=8.5` jumps 8.5 seconds in).
 - `reddit/game.html` is the game, opened full size, with
   [src/reddit/services.ts](src/reddit/services.ts) in place of `localServices()`.
+- What ties the game into the community is `Services.social` (only the Reddit build has
+  it) and [server/social.ts](server/social.ts): the daily streak, the player's flair (the
+  piece their best floor has earned, see [src/shared/flair.ts](src/shared/flair.ts), only
+  ever written over a flair the game set), the result shared through Reddit's share sheet
+  or posted as a comment from the player, joining the community, and the "Daily" post
+  flair. Devvit Journeys are in [server/journey.ts](server/journey.ts): the page starts a
+  journey with each run and sends its id with every request, the server adds a step for
+  each move and ends it when the run is recorded, and the page reports practice, new
+  climb, share, comment, join, scores, review and post as interactions.
 - [server/](server/) answers it (Hono, Redis). The keys are listed at the top of
   [server/store.ts](server/store.ts). It posts today's climb at midnight UTC (and checks
   every 15 minutes), posts a player's climb as them (5 a day), keeps each player's first
