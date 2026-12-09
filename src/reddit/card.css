@@ -11,6 +11,15 @@ body {
   overflow: hidden;
   background: var(--night);
 }
+/* The card sits in the feed: a swipe on it, the board included, scrolls the feed. (The
+   game's own page keeps every touch to itself; here that would trap the feed.) */
+html,
+body,
+.fc,
+.fc .board {
+  overscroll-behavior: auto;
+  touch-action: pan-y;
+}
 
 .fc {
   position: relative;

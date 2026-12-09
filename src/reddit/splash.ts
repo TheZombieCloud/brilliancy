@@ -75,6 +75,10 @@ const card = document.getElementById('card')!;
 card.className = 'fc';
 card.addEventListener('click', (e) => requestExpandedMode(e, 'game'));
 
+// The feed has other things moving in it: the card draws at most this sharp, and this often.
+Scene.maxDpr = 1.5;
+const FRAME = 1 / 30;
+
 const canvas = el('canvas', { 'aria-hidden': 'true' });
 const scene = new Scene(canvas);
 
@@ -316,13 +320,18 @@ function frame(now: number): void {
   raf = 0;
   if (!running) return;
   const elapsed = (now - last) / 1000;
+  // (Half the screen's frames are skipped: nothing on the card needs more than 30 a second.)
+  if (elapsed < FRAME * 0.9) {
+    raf = requestAnimationFrame(frame);
+    return;
+  }
   last = now;
-  slow = elapsed > 0.045 ? slow + 1 : 0;
-  if (slow > 40 && scene.quality < Scene.qualitySteps - 1) {
+  slow = elapsed > FRAME * 1.6 ? slow + 1 : 0;
+  if (slow > 12 && scene.quality < Scene.qualitySteps - 1) {
     scene.quality += 1;
     slow = 0;
   }
-  tick(clamp(elapsed, 0, 0.05));
+  tick(clamp(elapsed, 0, 0.1));
   if (done) running = false;
   else raf = requestAnimationFrame(frame);
 }
